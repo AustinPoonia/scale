@@ -711,7 +711,9 @@ function handleImport(){
     const f = s.split('|').map(x => x.trim());
     let typ = null, d, v, u = null;
     if (f.length >= 3){ [typ, d, v, u] = f; typed = true; } else [d, v] = f;
-    if (typ && !/weight|body ?mass|gewicht|poids|peso/i.test(typ) || /index|lean|fat/i.test(typ||'')) return null;
+    const massUnit = /^(lb|lbs|kg|pounds?|kilograms?)$/i.test(String(u||'').trim()) || /\d\s*(lb|kg)\b/i.test(String(v||''));
+    if (/index|lean|fat|%/i.test(typ||'')) return null;
+    if (typ != null && !/weight|body ?mass|gewicht|poids|peso/i.test(typ) && !massUnit) return null;
     const t = new Date(d), n = parseFloat(String(v).replace(',', '.'));
     if (isNaN(t) || !(n > 0)) return null;
     if (u && /kg/i.test(u)) unitSeen = 'kg'; else if (u && /lb|pound/i.test(u)) unitSeen = 'lb';
@@ -719,9 +721,10 @@ function handleImport(){
   // older shortcut versions send no type, so drop values that can't be a body weight
   const plausible = rows.filter(r => r.n >= 20 && r.n <= 700);
   const med = plausible.map(r => r.n).sort((a,b)=>a-b)[Math.floor(plausible.length/2)];
-  const clean = typed ? plausible : plausible.filter(r => Math.abs(r.n - med) <= med*0.25);
+  const clean = plausible.filter(r => Math.abs(r.n - med) <= med*0.2);
   rows.length = 0; rows.push(...clean);
-  if (!rows.length){ status('No weight readings were found in what the shortcut sent.', true); return; }
+  const sample = raw.split(/[;\n]/).slice(0, 3).join('  ;  ').slice(0, 300);
+  if (!rows.length){ status(`No weight readings were found. First items received: ${sample || '(nothing)'}`, true); return; }
   let impUnit = unitSeen || unit();
   const seg = $('impUnit'), syncSeg = () => seg.querySelectorAll('button').forEach(b => b.classList.toggle('sel', b.dataset.v === impUnit));
   const plan = () => {
