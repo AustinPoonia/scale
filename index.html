@@ -1,0 +1,283 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Health Beacon Scale</title>
+<meta name="apple-mobile-web-app-title" content="Scale">
+<meta name="theme-color" content="#0f766e">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<link rel="icon" type="image/png" href="apple-touch-icon.png">
+<link rel="manifest" href="manifest.json">
+<!-- Health Beacon CF376BLE web client. Protocol + formulas ported from openScale (GPL-3.0). -->
+<style>
+:root{--bg:#f6f7f9;--card:#fff;--text:#1b1f24;--muted:#667085;--accent:#0f766e;--border:#e4e7ec;--warn:#b45309}
+@media (prefers-color-scheme:dark){:root{--bg:#0f1214;--card:#181c20;--text:#e8eaed;--muted:#9aa4b2;--accent:#2dd4bf;--border:#2a3036;--warn:#fbbf24}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--text);font:15px/1.45 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif}
+main{max-width:720px;margin:0 auto;padding:calc(20px + env(safe-area-inset-top)) 16px calc(48px + env(safe-area-inset-bottom))}
+h1{font-size:22px;margin:0 0 4px}
+p.sub{color:var(--muted);margin:0 0 18px}
+.card{background:var(--card);border:1px solid var(--border);border-radius:12px;padding:16px;margin-bottom:14px}
+.row{display:flex;flex-wrap:wrap;gap:10px;align-items:end}
+label{display:flex;flex-direction:column;font-size:12px;color:var(--muted);gap:4px;flex:1;min-width:90px}
+input,select{font:inherit;padding:8px;border:1px solid var(--border);border-radius:8px;background:var(--bg);color:var(--text)}
+button{font:inherit;font-weight:600;padding:10px 16px;border-radius:8px;border:1px solid var(--accent);background:var(--accent);color:#fff;cursor:pointer}
+button.ghost{background:transparent;color:var(--accent)}
+button:disabled{opacity:.5;cursor:default}
+#status{color:var(--muted);margin-top:10px;min-height:1.4em}
+#live{font-size:48px;font-weight:700;text-align:center;margin:8px 0;font-variant-numeric:tabular-nums}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(140px,1fr));gap:10px}
+.metric{border:1px solid var(--border);border-radius:10px;padding:10px}
+.metric b{display:block;font-size:20px;font-variant-numeric:tabular-nums}
+.metric span{font-size:12px;color:var(--muted)}
+table{width:100%;border-collapse:collapse;font-size:13px;font-variant-numeric:tabular-nums}
+th,td{text-align:right;padding:6px 4px;border-bottom:1px solid var(--border);white-space:nowrap}
+th:first-child,td:first-child{text-align:left}
+.tablewrap{overflow-x:auto}
+pre{font-size:11px;max-height:180px;overflow:auto;color:var(--muted);margin:8px 0 0;white-space:pre-wrap}
+.warn{color:var(--warn)}
+</style>
+</head>
+<body>
+<main>
+<h1>Health Beacon Scale</h1>
+<p class="sub">Connects to the CF376BLE over Bluetooth. Works in Chrome or Edge on Mac, Windows and Android, and in Safari on iPhone with the beacio extension.</p>
+
+<div class="card">
+  <div class="row">
+    <label>Height (cm)<input id="height" type="number" value="170"></label>
+    <label>Age<input id="age" type="number" value="35"></label>
+    <label>Sex<select id="sex"><option value="male">Male</option><option value="female">Female</option></select></label>
+    <label>Activity<select id="activity"><option value="0">Low</option><option value="1">Medium</option><option value="2">High</option></select></label>
+    <label>Unit<select id="unit"><option value="kg">kg</option><option value="lb">lb</option></select></label>
+  </div>
+  <div class="row" style="margin-top:12px">
+    <button id="connect">Connect &amp; weigh</button>
+    <button id="disconnect" class="ghost" disabled>Disconnect</button>
+    <label style="flex-direction:row;align-items:center;min-width:auto;font-size:13px"><input id="clear" type="checkbox"> erase scale memory after sync</label>
+    <label style="flex-direction:row;align-items:center;min-width:auto;font-size:13px"><input id="showall" type="checkbox"> show all Bluetooth devices</label>
+  </div>
+  <div id="status">Step on the scale to wake it, then press Connect.</div>
+  <div id="nobt" class="warn" hidden></div>
+</div>
+
+<div class="card">
+  <div id="live">–</div>
+  <div class="grid" id="metrics"></div>
+</div>
+
+<div class="card">
+  <div class="row" style="justify-content:space-between;align-items:center">
+    <strong>History</strong>
+    <div><button class="ghost" id="csv">Export CSV</button> <button class="ghost" id="wipe">Clear</button></div>
+  </div>
+  <div class="tablewrap"><table id="hist"></table></div>
+</div>
+
+<div class="card">
+  <label style="flex-direction:row;align-items:center;font-size:13px"><input id="raw" type="checkbox"> Show raw Bluetooth frames</label>
+  <pre id="log" hidden></pre>
+</div>
+</main>
+
+<script>
+const $ = id => document.getElementById(id);
+const U = n => `0000${n.toString(16).padStart(4,'0')}-0000-1000-8000-00805f9b34fb`;
+const SVC = {classic:U(0xfff0), neu:U(0xffb0), wss:U(0x181d), bcs:U(0x181b), batt:U(0x180f)};
+const CH  = {cN:U(0xfff4), cW:U(0xfff1), nN:U(0xffb2), nW:U(0xffb1), weight:U(0x2a9d), comp:U(0x2a9c), batt:U(0x2a19)};
+const KG_LB = 0.45359237;
+const store = { get(k,d){try{return JSON.parse(localStorage.getItem(k))??d}catch{return d}}, set(k,v){try{localStorage.setItem(k,JSON.stringify(v))}catch{}} };
+
+// ---------- profile ----------
+const PF = ['height','age','sex','activity','unit'];
+const prof = store.get('profile', {});
+PF.forEach(k => { if (prof[k] != null) $(k).value = prof[k]; $(k).onchange = saveProfile; });
+function saveProfile(){ const p={}; PF.forEach(k=>p[k]=$(k).value); store.set('profile',p); render(); }
+function profile(){ return {h:+$('height').value, age:+$('age').value, male:$('sex').value==='male'?1:0, act:+$('activity').value, unit:$('unit').value}; }
+
+// ---------- body composition (OneByone / iWellness formulas) ----------
+function bodyComp(w, z){
+  const {h, age, male, act} = profile(); const coeff=[1,1.0427,1.0958][act];
+  const m = {weight_kg:+w.toFixed(2), bmi:+(w/((h/100)**2)).toFixed(1)};
+  if (!(z>0)) return m;
+  let c = z>=1200?8.16: z>=200?0.0068*z: z>=50?1.36:0;
+  let v = 9.058*h/100*h/100 + 12.226 + 0.32*w - c;
+  v -= male?0.8:(age>49?7.25:9.25); v -= age*0.0542; v *= coeff;
+  if (male){ if(w<61) v*=0.98 } else { if(w<50) v*=1.02; if(w>60) v*=0.96; if(h>160) v*=1.03 }
+  const fat = Math.min(45, Math.max(1, 100*(1-v/w)));
+  const wx = (100-fat)*0.7, water = wx*(wx<50?1.02:0.98);
+  const muscle = (h*h/z*0.401 + male*3.825 - age*0.071 + 5.102)/w*100;
+  let b = 9.058*(h/100)**2 + 12.226 + 0.32*w - 0.0068*z;
+  b -= (male?3.49305:4.76325) + age*0.0542*coeff; b = (b<=2.2?b-0.1:b+0.1)*0.05158; b = Math.min(8,Math.max(0.5,b));
+  let vf;
+  if (male) vf = h < 1.6*w+63 ? w*305/(0.0826*h*h-0.4*h+48)-2.9+age*0.15 : age*0.15+w*(-0.0015*h+0.765)-h*0.143-5;
+  else vf = 0.5*h-13 > w ? age*0.07+w*(-0.0024*h+0.691)-h*0.027-10.5 : w*500/(1.45*h+0.1158*h*h-120)-6+age*0.07;
+  if (act) vf = vf>=10 ? vf*(vf>20?0.85:0.8) : vf-4;
+  const lbm = w*(1-fat/100);
+  return Object.assign(m,{impedance_ohm:+z.toFixed(1), body_fat_pct:+fat.toFixed(1), body_water_pct:+water.toFixed(1),
+    muscle_pct:+muscle.toFixed(1), bone_kg:+b.toFixed(2), visceral_fat:+Math.max(1,vf).toFixed(1),
+    lean_mass_kg:+lbm.toFixed(2), bmr_kcal:Math.round(370+21.6*lbm)});
+}
+
+// ---------- UI ----------
+const LABELS = [['body_fat_pct','Body fat','%'],['body_water_pct','Body water','%'],['muscle_pct','Muscle','%'],
+  ['bone_kg','Bone mass','mass'],['visceral_fat','Visceral fat',''],['lean_mass_kg','Lean mass','mass'],
+  ['bmr_kcal','BMR','kcal'],['bmi','BMI',''],['impedance_ohm','Impedance','Ω']];
+const fmtMass = kg => $('unit').value==='lb' ? `${(kg/KG_LB).toFixed(1)} lb` : `${kg.toFixed(1)} kg`;
+const status = s => $('status').textContent = s;
+const log = s => { const l=$('log'); l.textContent += s+'\n'; l.scrollTop=1e9; };
+$('raw').onchange = e => $('log').hidden = !e.target.checked;
+const hex = dv => [...new Uint8Array(dv.buffer||dv)].map(x=>x.toString(16).padStart(2,'0').toUpperCase()).join(' ');
+
+function showLive(kg, done){ $('live').textContent = fmtMass(kg) + (done?'':' …'); }
+function showMetrics(m){
+  $('metrics').innerHTML = LABELS.filter(([k])=>m[k]!=null).map(([k,l,u])=>
+    `<div class="metric"><span>${l}</span><b>${u==='mass'?fmtMass(m[k]):m[k]+(u?' '+u:'')}</b></div>`).join('')
+    || '<span class="warn">No impedance reading – stand barefoot with dry feet for body composition.</span>';
+}
+function record(m, source, when){
+  const r = Object.assign({timestamp:(when||new Date()).toISOString(), source}, m);
+  const h = store.get('history', []);
+  if (!h.some(x=>x.timestamp===r.timestamp && x.weight_kg===r.weight_kg)) h.push(r);
+  h.sort((a,b)=>a.timestamp<b.timestamp?1:-1); store.set('history', h); render();
+  if (source==='live'){ showLive(m.weight_kg,true); showMetrics(m); }
+}
+function render(){
+  const h = store.get('history', []);
+  $('hist').innerHTML = '<tr><th>Date</th><th>Weight</th><th>Fat %</th><th>Water %</th><th>Muscle %</th><th>Bone</th><th>Visc.</th><th>BMI</th></tr>' +
+    h.map(r=>`<tr><td>${new Date(r.timestamp).toLocaleString()}</td><td>${fmtMass(r.weight_kg)}</td><td>${r.body_fat_pct??''}</td><td>${r.body_water_pct??''}</td><td>${r.muscle_pct??''}</td><td>${r.bone_kg!=null?fmtMass(r.bone_kg):''}</td><td>${r.visceral_fat??''}</td><td>${r.bmi}</td></tr>`).join('');
+}
+$('csv').onclick = () => {
+  const h = store.get('history', []); if(!h.length) return;
+  const cols = ['timestamp','source','weight_kg','bmi','impedance_ohm','body_fat_pct','body_water_pct','muscle_pct','bone_kg','visceral_fat','lean_mass_kg','bmr_kcal'];
+  const csv = [cols.join(',')].concat(h.map(r=>cols.map(c=>r[c]??'').join(','))).join('\n');
+  const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([csv],{type:'text/csv'})); a.download='scale-measurements.csv'; a.click();
+};
+$('wipe').onclick = () => { if (confirmWipe()) { store.set('history',[]); render(); } };
+function confirmWipe(){ const b=$('wipe'); if(b.dataset.armed){ delete b.dataset.armed; b.textContent='Clear'; return true } b.dataset.armed=1; b.textContent='Tap again to clear'; setTimeout(()=>{delete b.dataset.armed;b.textContent='Clear'},3000); return false; }
+render();
+
+// ---------- Bluetooth ----------
+let device = null;
+if (!navigator.bluetooth){
+  const standalone = navigator.standalone || matchMedia('(display-mode: standalone)').matches;
+  $('nobt').textContent = standalone
+    ? 'Bluetooth only works in a Safari tab. Delete this icon and add it again from Safari with "Open as Web App" turned OFF.'
+    : /iPhone|iPad/.test(navigator.userAgent)
+      ? 'Bluetooth is not enabled here. Install beacio, then turn it on in Settings > Apps > Safari > Extensions and allow it for this site.'
+      : 'This browser has no Web Bluetooth. Use Chrome or Edge (desktop or Android), or Safari + beacio on iPhone.';
+  $('nobt').hidden=false; $('connect').disabled=true;
+}
+$('disconnect').onclick = () => device?.gatt.connected && device.gatt.disconnect();
+
+$('connect').onclick = async () => {
+  try {
+    saveProfile();
+    const optionalServices = [SVC.classic, SVC.neu, SVC.wss, SVC.bcs, SVC.batt];
+    const filters = [SVC.classic, SVC.neu, SVC.wss, SVC.bcs].map(u => ({services:[u]}))
+      .concat(['Health','HEALTH','health','1byone','CF376','LEFU','iWellness','SilverOnyx','Chipsea','Scale','SCALE','scale']
+      .map(namePrefix => ({namePrefix})));
+    device = await navigator.bluetooth.requestDevice(
+      $('showall').checked ? {acceptAllDevices:true, optionalServices} : {filters, optionalServices});
+    device.addEventListener('gattserverdisconnected', () => { status('Disconnected.'); $('disconnect').disabled=true; $('connect').disabled=false; });
+    status(`Connecting to ${device.name||'scale'}…`);
+    const gatt = await device.gatt.connect();
+    $('connect').disabled=true; $('disconnect').disabled=false;
+    try { const b = await (await (await gatt.getPrimaryService(SVC.batt)).getCharacteristic(CH.batt)).readValue(); log(`battery ${b.getUint8(0)}%`); } catch {}
+    const has = async u => { try { return await gatt.getPrimaryService(u) } catch { return null } };
+    let s;
+    if ((s = await has(SVC.classic))) { try { await s.getCharacteristic(CH.cN); return runClassic(s); } catch {} }
+    if ((s = await has(SVC.neu))) return runNew(s);
+    if ((s = await has(SVC.wss))) return runStandard(s, await has(SVC.bcs));
+    status('Connected, but the protocol is not recognised. Enable raw frames and use the Python sniff command.');
+  } catch(e){ status('Error: '+e.message); }
+};
+
+// classic: FFF0 / notify FFF4 / write FFF1
+const xor = a => a.reduce((x,v)=>x^v,0);
+async function runClassic(svc){
+  status('Protocol: classic. Syncing…');
+  const n = await svc.getCharacteristic(CH.cN), w = await svc.getCharacteristic(CH.cW);
+  const send = a => (w.writeValueWithoutResponse?w.writeValueWithoutResponse(new Uint8Array(a)):w.writeValue(new Uint8Array(a)));
+  let inHist=false, histCount=0, done=false, best=null, ackTimer;
+  const parse = b => ({w:(b[3]|b[4]<<8)/100, z:((b[2]<<8)+b[1])*0.1, st:b[9]});
+  n.addEventListener('characteristicvaluechanged', async ev => {
+    const b = new Uint8Array(ev.target.value.buffer); log('<- '+hex(b));
+    if (b.length===2 && b[0]===0xF1 && b[1]===0){ clearTimeout(ackTimer); inHist=true; await send([0xF2,0]); status('Reading stored measurements…'); return; }
+    if (b.length===2 && b[0]===0xF2 && b[1]===0){ inHist=false;
+      if (histCount && $('clear').checked) await send([0xF2,1]);
+      status(`Synced ${histCount} stored reading(s). Step on the scale barefoot.`); return; }
+    if (b[0]!==0xCF || b.length<11) return;
+    const f = parse(b);
+    if (inHist){
+      const dup = b[10]===xor(b.slice(0,10)) && b[11]===0xCF;
+      if (b.length>=18 && !dup){ const d=new Date(b[11]<<8|b[12], b[13]-1, b[14], b[15], b[16], b[17]);
+        if (!isNaN(d) && f.w>0){ histCount++; record(bodyComp(f.w,f.z),'history',d); } }
+      return;
+    }
+    if (done) return;
+    if (![0x00,0x36].includes(f.st)){ showLive(f.w,false); status('Weighing…'); return; }
+    if (f.w<=0) return;
+    if (!best || (best.z===0 && f.z>0)) best=f;
+    if (best.z>0 || !best.t){
+      if (best.z>0){ done=true; record(bodyComp(best.w,best.z),'live'); status('Done.'); return; }
+      best.t = setTimeout(()=>{ if(!done){ done=true; record(bodyComp(best.w,0),'live'); status('Done (weight only).'); } }, 4000);
+    }
+  });
+  await n.startNotifications();
+  const u = $('unit').value==='lb'?1:0, cmd=[0xFD,0x37,u,1,0,0,0,0,0,0]; cmd.push(xor(cmd));
+  await send(cmd);
+  const t = new Date(), y=t.getFullYear();
+  await send([0xF1,y>>8,y&255,t.getMonth()+1,t.getDate(),t.getHours(),t.getMinutes(),t.getSeconds()]);
+  ackTimer = setTimeout(()=>status('Step on the scale barefoot.'), 3000);
+}
+
+// new: FFB0 / notify FFB2 / write FFB1
+async function runNew(svc){
+  status('Protocol: new. Step on the scale barefoot.');
+  const n = await svc.getCharacteristic(CH.nN), w = await svc.getCharacteristic(CH.nW);
+  const {h, age, male} = profile();
+  const m = new Uint8Array(20); const dv = new DataView(m.buffer);
+  m[0]=0xAB; m[1]=0x2A; dv.setUint32(2, Math.floor(Date.now()/1000)); m[7]=$('unit').value==='lb'?1:0;
+  m[8]=1; m[9]=h&255; m[12]=(male<<7)|(age&127); m[18]=0xD7;
+  m[19]=(m.slice(2,19).reduce((a,v)=>a+v,0) - m[14]) & 255;
+  let pending=null;
+  n.addEventListener('characteristicvaluechanged', ev => {
+    const b = new Uint8Array(ev.target.value.buffer); log('<- '+hex(b));
+    if (b.length<20 || b[0]!==0xAB || b[1]!==0x2A) return;
+    const u24 = o => ((b[o]<<16|b[o+1]<<8|b[o+2]) & 0x3FFFF)/1000, u16 = o => b[o]<<8|b[o+1];
+    if (b[2]===0x80){ pending=u24(3); showLive(pending,false); status('Measuring body composition…'); }
+    else if (b[2]===0x01 && pending){ record(bodyComp(pending,u16(4)),'live'); pending=null; status('Done.'); }
+    else if (b[2]===0x00 && b[7]===0x80){ const ts=new Date(new DataView(b.buffer).getUint32(3)*1000); record(bodyComp(u24(8),u16(15)),'history',ts); }
+    else if (b[2]===0x00){ showLive(u24(8),false); }
+  });
+  await n.startNotifications();
+  await w.writeValue(m);
+}
+
+// Bluetooth SIG Weight Scale / Body Composition
+async function runStandard(wss, bcs){
+  status('Protocol: standard weight scale. Step on the scale barefoot.');
+  let weight=null, extra={}, timer;
+  const finish = () => { if(weight==null) weight=extra.weight_kg; if(weight==null) return;
+    const m = bodyComp(weight, extra.impedance_ohm||0); Object.assign(m, extra); record(m,'live'); status('Done.'); };
+  const c = await wss.getCharacteristic(CH.weight);
+  c.addEventListener('characteristicvaluechanged', ev => { const d=ev.target.value; log('<- W '+hex(d));
+    const lb=d.getUint8(0)&1; weight = d.getUint16(1,true)*(lb?0.01*KG_LB:0.005); showLive(weight,false);
+    clearTimeout(timer); timer=setTimeout(finish, 2500); });
+  await c.startNotifications();
+  if (bcs){ try{
+    const bc = await bcs.getCharacteristic(CH.comp);
+    bc.addEventListener('characteristicvaluechanged', ev => { const d=ev.target.value; log('<- B '+hex(d));
+      const f=d.getUint16(0,true), mass=(f&1)?0.01*KG_LB:0.005; let i=4; const rd=()=>{const v=d.getUint16(i,true); i+=2; return v};
+      extra.body_fat_pct=d.getUint16(2,true)/10; if(f&2) i+=7; if(f&4) i+=1;
+      if(f&8) extra.bmr_kcal=Math.round(rd()/4.184); if(f&16) extra.muscle_pct=rd()/10; if(f&32) rd();
+      if(f&64) extra.lean_mass_kg=+(rd()*mass).toFixed(2); if(f&128) rd(); if(f&256) rd();
+      if(f&512) extra.impedance_ohm=rd()/10; if(f&1024) extra.weight_kg=+(rd()*mass).toFixed(2);
+      clearTimeout(timer); timer=setTimeout(finish, 1500); });
+    await bc.startNotifications(); } catch(e){ log('body comp unavailable: '+e.message); } }
+}
+</script>
+</body>
+</html>
