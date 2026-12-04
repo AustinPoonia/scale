@@ -97,7 +97,8 @@ h2{font-size:13px;font-weight:500;color:var(--muted);margin:0;letter-spacing:.01
 .trend .pt{position:absolute;width:8px;height:8px;border-radius:50%;background:var(--text);margin:-4px 0 0 -4px}
 .axis{display:flex;justify-content:space-between;font-size:11px;color:var(--faint);margin-top:6px}
 .tsum{font-size:13px;color:var(--muted);margin-top:10px}
-.legends{display:flex;gap:14px;margin-top:4px}
+.legends{display:flex;flex-wrap:wrap;gap:4px 14px;margin-top:4px}
+.legend{white-space:nowrap}
 .legend{display:inline-flex;align-items:center;gap:6px;font-size:12px;color:var(--faint)}
 .legend i{display:inline-block;width:14px;height:0;border-top:2px solid var(--text)}
 .legend i.f{border-top:1px solid var(--faint)}
@@ -118,6 +119,19 @@ h2{font-size:13px;font-weight:500;color:var(--muted);margin:0;letter-spacing:.01
 .stat b{font-size:18px;font-weight:500}
 .stat small{font-size:12px;color:var(--muted);margin-left:6px;font-weight:400}
 .stat small.down{color:var(--down)}
+/* insights */
+.ins{padding:12px 0;border-bottom:1px solid var(--line);font-size:14px;line-height:1.45}
+.ins span{display:block;font-size:12px;color:var(--muted);margin-bottom:2px}
+.ins.warn{color:var(--warn)}
+#rate{font-size:13px;color:var(--muted);margin-top:6px}
+#rate.warn{color:var(--warn)}
+.trend .dot{position:absolute;width:5px;height:5px;border-radius:50%;background:var(--faint);margin:-2.5px 0 0 -2.5px}
+.trend .dot.flag{background:transparent;border:1.5px solid var(--warn);width:7px;height:7px;margin:-3.5px 0 0 -3.5px}
+.trend .ms{position:absolute;width:7px;height:7px;background:var(--ok);transform:rotate(45deg);margin:-3.5px 0 0 -3.5px}
+.legend i.d{border-top:1px dashed var(--faint)}
+.legend b{display:inline-block;width:6px;height:6px;border:1.5px solid var(--warn);border-radius:50%}
+.legend s{display:inline-block;width:6px;height:6px;background:var(--ok);transform:rotate(45deg)}
+.flagtxt{color:var(--warn)}
 /* breakdown */
 .stack{display:flex;height:10px;border-radius:5px;overflow:hidden;gap:2px;margin:6px 0 10px}
 .stack i{display:block;height:100%}
@@ -205,6 +219,7 @@ pre{font:11px/1.5 ui-monospace,Menlo,monospace;color:var(--muted);background:var
   <div class="hero">
     <p class="reading placeholder" id="live">––.–<span class="u">lb</span></p>
     <div class="delta" id="delta"></div>
+    <div id="rate"></div>
     <div class="goal" id="goal" hidden><div class="bar"><i id="goalBar"></i></div><span id="goalText"></span></div>
     <div id="status"></div>
     <div id="nobt" hidden></div>
@@ -213,11 +228,16 @@ pre{font:11px/1.5 ui-monospace,Menlo,monospace;color:var(--muted);background:var
   <button class="primary" id="connect">Weigh in</button>
   <button class="secondary" id="disconnect" hidden>Disconnect</button>
 
-  <div class="banner" id="suggest" hidden><span id="suggestText"></span><button id="suggestBtn">Move</button></div>
+  <div class="banner" id="suggest" hidden><span id="suggestText"></span><span style="display:flex;gap:16px"><button id="suggestBtn2" hidden></button><button id="suggestBtn">Move</button></span></div>
 
   <section id="weekSection" hidden>
     <div class="section-head"><h2>This week</h2></div>
     <div class="stats" id="stats"></div>
+  </section>
+
+  <section id="insSection" hidden>
+    <div class="section-head"><h2>Insights</h2></div>
+    <div id="insights"></div>
   </section>
 
   <section id="compSection" hidden>
@@ -251,6 +271,8 @@ pre{font:11px/1.5 ui-monospace,Menlo,monospace;color:var(--muted);background:var
   <div class="sheet">
     <div class="sheet-head"><h3 id="rTitle">Reading</h3><button class="done" id="rDone">Done</button></div>
     <div class="rgrid" id="rGrid"></div>
+    <p class="hint" id="rFlag" hidden style="color:var(--warn)"></p>
+    <button class="secondary" id="rKeep" hidden style="margin:6px 0 0;color:var(--text)">Keep in trend</button>
     <div class="group-title">Tags</div>
     <div class="tags" id="rTags"></div>
     <textarea id="rNote" placeholder="Add a note"></textarea>
@@ -448,18 +470,23 @@ function record(m, source, when){
     syncedTo[u.name || 'Unnamed'] = (syncedTo[u.name || 'Unnamed'] || 0) + 1;
   }
   const r = Object.assign({timestamp:(when||new Date()).toISOString(), source}, m);
+  if (prefs.battery && Date.now() - new Date(prefs.battery.at) < 6*3600e3) r.battery = prefs.battery.pct;
   const b = source==='live' ? bestUser(r.weight_kg) : null;   // decide before this reading changes anyone's "latest"
   addTo(u, r);
   if (source==='live'){
     lastLive = r; showLive(m.weight_kg,true);
     if (b.id !== me().id) suggestMove(r, b);
-    else if (me().health) setTimeout(() => sendToHealth(r), 1500);
+    else {
+      const f = (analyze(getHist()).flags[r.timestamp] || {});
+      if (f.outlier) suggestCheck(r, f.dev);
+      else if (me().health) setTimeout(() => sendToHealth(r), 1500);
+    }
   }
   render();
 }
 function suggestMove(r, b){
   $('suggestText').textContent = `This looks like ${b.name || 'someone else'}.`;
-  $('suggestBtn').textContent = `Move to ${b.name || 'them'}`;
+  $('suggestBtn').textContent = `Move to ${b.name || 'them'}`; $('suggestBtn2').hidden = true;
   $('suggest').hidden = false;
   $('suggestBtn').onclick = () => {
     const moved = moveReading(r.timestamp, me().id, b.id);
@@ -467,6 +494,16 @@ function suggestMove(r, b){
     if (moved) showLive(moved.weight_kg, true);
     if (moved && b.health) setTimeout(() => sendToHealth(moved), 800);
   };
+}
+function suggestCheck(r, dev){
+  $('suggestText').textContent = `This is ${fmtM(dev)} ${dev > 0 ? 'above' : 'below'} your trend.`;
+  $('suggestBtn2').hidden = false; $('suggestBtn2').textContent = 'Delete';
+  $('suggestBtn').textContent = 'Keep';
+  $('suggest').hidden = false;
+  const done = () => { $('suggest').hidden = true; $('suggestBtn2').hidden = true; };
+  $('suggestBtn').onclick = () => { const h = getHist(), x = h.find(y => y.timestamp === r.timestamp); if (x){ x.keep = true; setHist(h); }
+    done(); render(); if (me().health) setTimeout(() => sendToHealth(r), 800); };
+  $('suggestBtn2').onclick = () => { setHist(getHist().filter(y => y.timestamp !== r.timestamp)); lastLive = null; done(); render(); };
 }
 function moveReading(ts, fromId, toId){
   const from = histOf(fromId), i = from.findIndex(x => x.timestamp === ts); if (i < 0) return null;
@@ -486,34 +523,167 @@ function sendToHealth(r){
 }
 $('sendHealth').onclick = () => { const r = lastLive || getHist()[0]; if (r) sendToHealth(r); };
 
-// ---------- goal ----------
-function goalInfo(h){
-  const u = me(); if (u.goal == null || !h.length) return null;
-  const cur = h[0].weight_kg, goal = u.goal, start = u.goalStart ?? cur;
-  const remaining = goal - cur;                       // kg, sign = direction still to go
-  const total = goal - start;
-  const reached = Math.abs(remaining) < 0.1 || (total !== 0 && Math.sign(remaining) !== Math.sign(total));
-  const pct = reached ? 100 : total === 0 ? 0 : Math.max(0, Math.min(100, (1 - remaining/total) * 100));
-  // pace: least-squares slope over the last 30 days
-  const now = +new Date(h[0].timestamp), pts = h.filter(r => now - new Date(r.timestamp) <= 30*DAY);
-  let eta = null;
-  if (!reached && pts.length >= 3){
-    const xs = pts.map(r => (new Date(r.timestamp) - now)/DAY), ys = pts.map(r => r.weight_kg);
-    const mx = xs.reduce((a,b)=>a+b)/xs.length, my = ys.reduce((a,b)=>a+b)/ys.length;
-    const sxx = xs.reduce((a,x)=>a+(x-mx)**2,0);
-    if (sxx > 0 && Math.max(...xs) - Math.min(...xs) >= 5){
-      const slope = xs.reduce((a,x,i)=>a+(x-mx)*(ys[i]-my),0)/sxx;   // kg/day
-      if (Math.sign(slope) === Math.sign(remaining) && Math.abs(slope) > 0.005){
-        const days = remaining/slope; if (days < 730) eta = new Date(now + days*DAY);
-      }
+// ---------- insights engine: trend weight, gap filling, water/outlier detection, patterns ----------
+const dayKey = t => { const d = new Date(t); d.setHours(0,0,0,0); return +d; };
+const bucketOf = t => { const h = new Date(t).getHours(); return h >= 4 && h < 11 ? 'morning' : h >= 11 && h < 17 ? 'midday' : 'evening'; };
+const meanOf = a => a.reduce((x,y)=>x+y,0) / a.length;
+function regress(xs, ys){
+  const n = xs.length; if (n < 3) return null;
+  const mx = meanOf(xs), my = meanOf(ys), sxx = xs.reduce((a,x)=>a+(x-mx)**2,0); if (!sxx) return null;
+  const slope = xs.reduce((a,x,i)=>a+(x-mx)*(ys[i]-my),0)/sxx;
+  const sse = ys.reduce((a,y,i)=>a+(y-(my+slope*(xs[i]-mx)))**2,0);
+  return {slope, se: Math.sqrt(sse/Math.max(1,n-2))/Math.sqrt(sxx), mx, my};
+}
+// one value per calendar day; missing days are linearly interpolated and marked est
+function dailySeries(pts){
+  const by = new Map();
+  pts.forEach(p => { const k = dayKey(p.t); if (!by.has(k)) by.set(k, []); by.get(k).push(p.v); });
+  const keys = [...by.keys()].sort((a,b)=>a-b); if (!keys.length) return [];
+  const val = k => meanOf(by.get(k)), out = [];
+  let ki = 0; const d = new Date(keys[0]);
+  while (+d <= keys.at(-1)){
+    const k = +d;
+    if (by.has(k)){ out.push({t:k, v:val(k), est:false}); ki++; }
+    else { const a = keys[ki-1], b = keys[ki]; out.push({t:k, v: val(a) + (val(b)-val(a))*(k-a)/(b-a), est:true}); }
+    d.setDate(d.getDate() + 1); d.setHours(0,0,0,0);
+  }
+  return out;
+}
+function ewma(series, alpha = 0.1){ let T = null; series.forEach(s => { T = T == null ? s.v : T + alpha*(s.v - T); s.trend = T; }); return series; }
+
+function analyze(h, u = me()){
+  const A = {flags:{}, daily:[], offset:{}, insights:[], milestones:[], pts:[]};
+  const pts = h.filter(r => r.weight_kg > 0).map(r => ({r, t:+new Date(r.timestamp), w:r.weight_kg})).reverse();
+  A.pts = pts;
+  // body-fat reliability: impedance far from this person's recent median, or very low scale battery
+  const zs = [];
+  pts.forEach(p => { const z = p.r.impedance_ohm;
+    if (z > 0){ const recent = zs.slice(-20).sort((a,b)=>a-b), med = recent[Math.floor(recent.length/2)];
+      if ((recent.length >= 5 && Math.abs(z - med)/med > 0.2) || (p.r.battery != null && p.r.battery <= 15)) (A.flags[p.r.timestamp] ||= {}).bf = true;
+      else zs.push(z); } });
+  if (pts.length < 2) return A;
+  // time-of-day offsets, learned from residuals against a first-pass trend
+  const pre = ewma(dailySeries(pts.map(p => ({t:p.t, v:p.w})))), preMap = new Map(pre.map(d => [d.t, d.trend]));
+  const res = {morning:[], midday:[], evening:[]};
+  pts.forEach(p => res[bucketOf(p.t)].push(p.w - preMap.get(dayKey(p.t))));
+  const base = res.morning.length >= 5 ? 'morning' : Object.keys(res).sort((a,b)=>res[b].length-res[a].length)[0];
+  for (const b in res) if (b !== base && res[b].length >= 5 && res[base].length >= 5){
+    const o = meanOf(res[b]) - meanOf(res[base]); if (Math.abs(o) >= 0.3) A.offset[b] = o; }
+  A.base = base;
+  pts.forEach(p => p.adj = p.w - (A.offset[bucketOf(p.t)] || 0));
+  // walk forward: flag outliers and short-lived water swings, keep the rest for the trend
+  let T = null, lastT = null, n = 0; const clean = [];
+  pts.forEach((p, i) => {
+    if (T != null && n >= 3){
+      const d = p.adj - T;
+      if (!p.r.keep && Math.abs(d) > Math.max(4.5, T*0.06)){ Object.assign(A.flags[p.r.timestamp] ||= {}, {outlier:true, dev:d}); return; }
+      if (!p.r.keep && Math.abs(d) > 0.9 && pts.slice(i+1).some(q => q.t - p.t <= 4*DAY && Math.abs(q.adj - T) < 0.45)){
+        Object.assign(A.flags[p.r.timestamp] ||= {}, {water:true, dev:d}); return; }
+    }
+    const dt = lastT == null ? 1 : Math.max(1/24, (p.t - lastT)/DAY);
+    T = T == null ? p.adj : T + (1 - Math.pow(0.9, dt))*(p.adj - T); lastT = p.t; n++;
+    clean.push(p);
+  });
+  A.clean = clean;
+  A.daily = ewma(dailySeries(clean.map(p => ({t:p.t, v:p.adj}))));
+  if (!A.daily.length) return A;
+  A.now = A.daily.at(-1).trend;
+  const tMap = new Map(A.daily.map(d => [d.t, d.trend]));
+
+  // weekly rate from real days in the last 28 days
+  const lastDay = A.daily.at(-1).t, recent = A.daily.filter(d => !d.est && lastDay - d.t <= 28*DAY);
+  if (recent.length >= 5 && (lastDay - recent[0].t) >= 10*DAY){
+    const fit = regress(recent.map(d => (d.t - lastDay)/DAY), recent.map(d => d.v));
+    if (fit){ A.rate = fit.slope*7; A.rateSe = fit.se*7*2; }  // widen: daily values are autocorrelated
+  }
+  // goal forecast as a date range
+  if (u.goal != null){
+    const remaining = u.goal - A.now, start = u.goalStart ?? A.daily[0].trend, total = u.goal - start;
+    const reached = Math.abs(remaining) < 0.2 || (total !== 0 && Math.sign(remaining) !== Math.sign(total));
+    A.goal = {remaining, reached, pct: reached ? 100 : total ? Math.max(0, Math.min(100, (1 - remaining/total)*100)) : 0};
+    if (!reached && A.rate && Math.sign(A.rate) === Math.sign(remaining)){
+      const fast = Math.abs(A.rate) + A.rateSe, slow = Math.abs(A.rate) - A.rateSe, wk = Math.abs(remaining);
+      const when = r => new Date(Date.now() + wk/r*7*DAY);
+      if (wk/fast*7 < 730) A.goal.from = when(fast);
+      if (slow > 0.02 && wk/slow*7 < 730) A.goal.to = when(slow);
     }
   }
-  return {reached, pct, remaining, eta};
+  // milestones along the trend
+  if (A.daily.length >= 14){
+    const step = unit() === 'lb' ? 5*KG_LB : 2.5, stepTxt = unit() === 'lb' ? 5 : 2.5;
+    const start = A.daily.slice(0, 7).reduce((m,d) => Math.max(m, d.trend), -Infinity);
+    let best = 0, low = Infinity, lastLow = -Infinity, half = false, reach = false;
+    const goal = u.goal, gStart = u.goalStart ?? start;
+    A.daily.forEach((d, i) => {
+      const k = Math.floor((start - d.trend)/step);
+      if (k > best){ best = k; A.milestones.push({t:d.t, text:`${+(k*stepTxt).toFixed(1)} ${unit()} down`}); }
+      if (i >= 30 && d.trend < low - 0.1 && d.t - lastLow > 14*DAY){ A.milestones.push({t:d.t, text:'New low', low:true}); lastLow = d.t; }
+      low = Math.min(low, d.trend);
+      if (goal != null && gStart > goal){
+        if (!half && d.trend <= gStart - (gStart-goal)/2 && d.t >= (u.goalSetAt ? +new Date(u.goalSetAt) : 0)){ half = true; A.milestones.push({t:d.t, text:'Halfway to goal'}); }
+        if (!reach && d.trend <= goal){ reach = true; A.milestones.push({t:d.t, text:'Goal reached'}); }
+      }
+    });
+    A.milestones = A.milestones.filter((m, i, arr) => !(m.low && arr.some(o => !o.low && o.t === m.t)));
+  }
+  // weekday pattern
+  if (lastDay - A.daily[0].t >= 28*DAY){
+    const wd = Array.from({length:7}, () => []);
+    clean.forEach(p => wd[new Date(p.t).getDay()].push(p.adj - tMap.get(dayKey(p.t))));
+    const avgs = wd.map(a => a.length >= 2 ? meanOf(a) : null), have = avgs.filter(v => v != null);
+    if (have.length >= 5){
+      const m = meanOf(have), hiI = avgs.indexOf(Math.max(...have)), loI = avgs.indexOf(Math.min(...have));
+      if (avgs[hiI] - avgs[loI] >= 0.3) A.weekday = {hi:hiI, hiD:avgs[hiI]-m, lo:loI, loD:avgs[loI]-m};
+    }
+  }
+  // fat vs lean change over the selected chart period
+  const span = prefs.range ? prefs.range*DAY : Infinity;
+  const fp = pts.filter(p => p.r.body_fat_pct != null && !(A.flags[p.r.timestamp]||{}).bf && !(A.flags[p.r.timestamp]||{}).outlier && Date.now() - p.t <= span);
+  if (fp.length >= 4 && fp.at(-1).t - fp[0].t >= 10*DAY){
+    const xs = fp.map(p => (p.t - fp[0].t)/DAY), days = xs.at(-1);
+    const f = regress(xs, fp.map(p => p.w*p.r.body_fat_pct/100)), l = regress(xs, fp.map(p => p.w*(1 - p.r.body_fat_pct/100)));
+    if (f && l) A.comp = {fat: f.slope*days, lean: l.slope*days, days};
+  }
+  return A;
 }
 
+const fmtM = kg => `${conv(Math.abs(kg)).toFixed(1)} ${unit()}`;
+const DOW = ['Sunday','Monday','Tuesday','Wednesday','Thursday','Friday','Saturday'];
+function insightsFor(A){
+  const out = [];
+  if (A.rate != null){
+    const r = A.rate, fast = r < 0 && Math.abs(r) > Math.max(0.9, (A.now||80)*0.01);
+    out.push({t:'Pace', x: Math.abs(r) < 0.05 ? 'Your weight has been steady over the last few weeks.'
+      : `${r < 0 ? 'Losing' : 'Gaining'} about ${fmtM(r)} a week, based on your trend over the last 4 weeks.`
+        + (fast ? ' That’s faster than the usual guideline of 1–2 lb (0.5–1 kg) a week.' : ''), warn: fast});
+  }
+  if (A.comp){
+    const {fat, lean} = A.comp, w = fat + lean, per = prefs.range ? 'this period' : 'all your readings';
+    const sg = v => `${v < 0 ? '−' : '+'}${fmtM(v)}`;
+    if (Math.abs(w) < 0.45 && fat < -0.45) out.push({t:'Recomposition', x:`Your weight is about the same over ${per}, but fat mass is down ${fmtM(fat)} and lean mass is ${sg(lean)}.`});
+    else if (Math.abs(w) >= 0.45) out.push({t:'Fat vs. lean', x:`Over ${per}: weight ${sg(w)}, made up of fat ${sg(fat)} and lean mass ${sg(lean)}.`});
+  }
+  for (const b in A.offset){ const o = A.offset[b];
+    out.push({t:'Time of day', x:`Your ${b} weigh-ins run ${fmtM(o)} ${o > 0 ? 'heavier' : 'lighter'} than ${A.base} ones. The trend adjusts for this.`}); }
+  if (A.weekday){ const w = A.weekday;
+    out.push({t:'Weekly pattern', x:`You’re usually heaviest on ${DOW[w.hi]}s (+${fmtM(w.hiD)}) and lightest on ${DOW[w.lo]}s (−${fmtM(w.loD)}).`}); }
+  const ms = A.milestones.slice(-2).reverse();
+  if (ms.length) out.push({t:'Milestones', x: ms.map(m => `${m.text} · ${fmtDate(new Date(m.t))}`).join('<br>')});
+  const fl = Object.values(A.flags), water = fl.filter(f => f.water).length, odd = fl.filter(f => f.outlier).length, bf = fl.filter(f => f.bf).length;
+  const parts = [];
+  if (water) parts.push(`${water} reading${water>1?'s look':' looks'} like short-term water weight`);
+  if (odd) parts.push(`${odd} ${odd>1?'don’t':'doesn’t'} look like you`);
+  if (parts.length) out.push({t:'Left out of the trend', x: parts.join(' and ') + '. Tap a reading in History to review it.'});
+  if (bf) out.push({t:'Body fat', x:`${bf} body-fat reading${bf>1?'s were':' was'} unusual (often dry feet or low batteries) and ${bf>1?'are':'is'} left out of body-composition trends.`});
+  return out;
+}
+const BIA = ['body_fat_pct','muscle_pct','body_water_pct','bone_kg','visceral_fat','lean_mass_kg','bmr_kcal'];
+
 // ---------- render ----------
+let CUR = null;
 function render(){
   const h = getHist(), u = me();
+  const A = CUR = analyze(h, u);
   $('whoName').textContent = u.name || 'Me';
   $('whoSel').innerHTML = users.map(x=>`<option value="${x.id}" ${x.id===u.id?'selected':''}>${(x.name||'Unnamed').replace(/</g,'&lt;')}</option>`).join('') + '<option value="__add">Add person…</option>';
 
@@ -529,13 +699,24 @@ function render(){
     $('delta').innerHTML = `<span class="${d<-0.05?'down':''}">${sign}${Math.abs(d).toFixed(1)} ${unit()}</span> since ${fmtDate(new Date(h[1].timestamp))}`;
   } else $('delta').textContent = h[0] ? `Last weighed ${fmtDay(new Date(h[0].timestamp)).toLowerCase()}` : '';
 
-  const g = goalInfo(h);
+  // trend weight + weekly rate
+  if (A.now != null && A.daily.length >= 3){
+    const r = A.rate, fast = r != null && r < 0 && Math.abs(r) > Math.max(0.9, A.now*0.01);
+    $('rate').className = fast ? 'warn' : '';
+    $('rate').textContent = `Trend ${conv(A.now).toFixed(1)} ${unit()}` + (r != null ? ` · ${r < -0.02 ? '−' : r > 0.02 ? '+' : '±'}${conv(Math.abs(r)).toFixed(1)} ${unit()}/week` : '');
+  } else $('rate').textContent = '';
+  const g = A.goal;
   $('goal').hidden = !g;
   if (g){
     $('goalBar').style.width = g.pct.toFixed(0) + '%';
+    const rng = g.from && g.to ? (fmtDate(g.from) === fmtDate(g.to) ? ` · around ${fmtDate(g.from)}` : ` · ${fmtDate(g.from)} – ${fmtDate(g.to)}`)
+      : g.from ? ` · ${fmtDate(g.from)} at the earliest` : '';
     $('goalText').textContent = g.reached ? `Goal of ${conv(u.goal).toFixed(1)} ${unit()} reached`
-      : `${Math.abs(conv(g.remaining)).toFixed(1)} ${unit()} to goal` + (g.eta ? ` · on pace for ${fmtDate(g.eta)}` : '');
+      : `${Math.abs(conv(g.remaining)).toFixed(1)} ${unit()} to goal` + rng;
   }
+  const ins = insightsFor(A);
+  $('insSection').hidden = !ins.length;
+  $('insights').innerHTML = ins.map(i => `<div class="ins ${i.warn?'warn':''}"><span>${i.t}</span>${i.x}</div>`).join('');
 
   // body composition
   const comp = lastLive || h[0];
@@ -546,7 +727,8 @@ function render(){
       const r = range(k, comp[k]), M = METRICS[k];
       const val = M.mass ? fmtMass(comp[k]) : comp[k] + (M.u ? `<small>${M.u}</small>` : '');
       return `<button class="metric" data-k="${k}"><span>${M.l}${r?`<em class="${r[1]}">${r[0]}</em>`:''}</span><b>${val}</b></button>`;
-    }).join('') + (comp.body_fat_pct == null ? '<div class="note">Stand barefoot with dry feet for a body composition reading.</div>' : '');
+    }).join('') + (comp.body_fat_pct == null ? '<div class="note">Stand barefoot with dry feet for a body composition reading.</div>'
+      : (A.flags[comp.timestamp]||{}).bf ? '<div class="note flagtxt">This body-fat reading looks unusual (dry feet or low batteries can cause this).</div>' : '');
     $('metrics').querySelectorAll('.metric').forEach(b => b.onclick = () => {
       if (!CHIPS.includes(b.dataset.k)) return;
       prefs.metric = b.dataset.k; savePrefs(); renderTrend(); $('trendSection').scrollIntoView({behavior:'smooth', block:'start'});
@@ -559,8 +741,10 @@ function render(){
   // history
   const list = showAll ? h : h.slice(0, 7);
   $('hist').innerHTML = h.length ? list.map(r=>{ const d=new Date(r.timestamp);
+    const f = A.flags[r.timestamp] || {};
+    const fl = [f.outlier ? 'Check' : '', f.water ? 'Likely water' : '', f.bf ? 'BF?' : ''].filter(Boolean).join(' · ');
     const extra = [...(r.tags||[]), r.note ? '✎' : ''].filter(Boolean).join(' · ');
-    return `<button class="hist-row" data-ts="${r.timestamp}"><div class="d">${fmtDay(d)}<small>${d.toLocaleTimeString(undefined,{hour:'numeric',minute:'2-digit'})}${r.source==='health'?' · Health':''}${extra?` · <span class="tag">${esc(extra)}</span>`:''}</small></div>
+    return `<button class="hist-row" data-ts="${r.timestamp}"><div class="d">${fmtDay(d)}<small>${d.toLocaleTimeString(undefined,{hour:'numeric',minute:'2-digit'})}${r.source==='health'?' · Health':''}${extra?` · <span class="tag">${esc(extra)}</span>`:''}${fl?` · <span class="flagtxt">${fl}</span>`:''}</small></div>
       <div class="w">${conv(r.weight_kg).toFixed(1)} ${unit()}<small>${r.body_fat_pct!=null?r.body_fat_pct+'% fat':'&nbsp;'}</small></div></button>`; }).join('')
     : '<div class="empty">No measurements yet.</div>';
   $('hist').querySelectorAll('.hist-row').forEach(b => b.onclick = () => openReading(b.dataset.ts));
@@ -569,39 +753,74 @@ function render(){
 }
 
 function renderTrend(){
-  const h = getHist();
+  const h = getHist(), A = CUR || analyze(h);
   $('trendSection').hidden = h.length < 2;
   if (h.length < 2) return;
   const k = prefs.metric in METRICS ? prefs.metric : 'weight_kg';
   $('chips').innerHTML = CHIPS.map(c => `<button class="chip ${c===k?'sel':''}" data-k="${c}">${METRICS[c].l}</button>`).join('');
   $('chips').querySelectorAll('.chip').forEach(b => b.onclick = () => { prefs.metric = b.dataset.k; savePrefs(); renderTrend(); });
   document.querySelectorAll('#rangeSeg button').forEach(b => b.classList.toggle('sel', +b.dataset.v === prefs.range));
+  const now = Date.now(), inRange = t => !prefs.range || now - t <= prefs.range*DAY;
+  const H = 130, top = 10, bot = 118, unitTxt = munit(k), dec = k==='bmr_kcal'?0:1;
+  const empty = msg => { $('trend').innerHTML = `<div class="empty" style="padding-top:44px;text-align:center">${msg}</div>`; $('axis').innerHTML = ''; $('tsum').textContent = ''; };
 
-  // all points (oldest first) with a trailing 7-day average
-  const all = h.filter(r => r[k] != null).map(r => ({t:+new Date(r.timestamp), v:mval(k, r)})).reverse();
-  all.forEach((p, i) => { let s=0, n=0; for (let j=i; j>=0 && p.t-all[j].t < 7*DAY; j--){ s+=all[j].v; n++; } p.avg = s/n; });
-  const now = Date.now(), pts = prefs.range ? all.filter(p => now - p.t <= prefs.range*DAY) : all;
-  const unitTxt = munit(k);
-  if (pts.length < 2){
-    $('trend').innerHTML = `<div class="empty" style="padding-top:44px;text-align:center">${all.length<2?'Not enough '+METRICS[k].l.toLowerCase()+' readings yet':'Not enough readings in this period'}</div>`;
-    $('axis').innerHTML = ''; $('tsum').textContent = ''; return;
+  if (k === 'weight_kg'){
+    const days = A.daily.filter(d => inRange(d.t)).map(d => ({t:d.t, v:conv(d.v), tr:conv(d.trend), est:d.est}));
+    if (days.length < 2) return empty(A.daily.length < 2 ? 'Not enough weight readings yet' : 'Not enough readings in this period');
+    const dots = A.pts.filter(p => inRange(p.t)).map(p => ({t:p.t, v:conv(p.w), flag:!!(A.flags[p.r.timestamp]||{}).outlier || !!(A.flags[p.r.timestamp]||{}).water}));
+    const vals = days.flatMap(d => [d.v, d.tr]).concat(dots.filter(d => !d.flag).map(d => d.v));
+    let lo = Math.min(...vals), hi = Math.max(...vals);
+    const pad = Math.max((hi-lo)*0.08, 0.5); lo -= pad; hi += pad;
+    const t0 = days[0].t, t1 = Math.max(days.at(-1).t, ...dots.map(d => d.t));
+    const X = t => t1===t0 ? 150 : (t-t0)/(t1-t0)*300, Y = v => Math.max(top-6, Math.min(bot+6, bot - (v-lo)/(hi-lo)*(bot-top)));
+    let solid = '', dash = '';
+    for (let i = 1; i < days.length; i++){
+      const seg = `M${X(days[i-1].t).toFixed(1)},${Y(days[i-1].v).toFixed(1)}L${X(days[i].t).toFixed(1)},${Y(days[i].v).toFixed(1)}`;
+      if (days[i].est || days[i-1].est) dash += seg; else solid += seg;
+    }
+    const trend = days.map((d,i)=>`${i?'L':'M'}${X(d.t).toFixed(1)},${Y(d.tr).toFixed(1)}`).join('');
+    let goalLine = ''; const goal = me().goal;
+    if (goal != null){ const gv = conv(goal); if (gv >= lo && gv <= hi)
+      goalLine = `<line x1="0" x2="300" y1="${Y(gv)}" y2="${Y(gv)}" stroke="var(--ok)" stroke-dasharray="3 4" vector-effect="non-scaling-stroke"/>`; }
+    const showDots = dots.length <= 150;
+    const ms = A.milestones.filter(m => inRange(m.t) && m.t >= t0);
+    const msMap = new Map(days.map(d => [d.t, d.tr]));
+    $('trend').innerHTML = `<svg viewBox="0 0 300 ${H}" preserveAspectRatio="none">
+        <line x1="0" x2="300" y1="${top}" y2="${top}" stroke="var(--line)" vector-effect="non-scaling-stroke"/>
+        <line x1="0" x2="300" y1="${bot}" y2="${bot}" stroke="var(--line)" vector-effect="non-scaling-stroke"/>
+        ${goalLine}
+        <path d="${solid}" fill="none" stroke="var(--faint)" stroke-width="1" vector-effect="non-scaling-stroke"/>
+        <path d="${dash}" fill="none" stroke="var(--faint)" stroke-width="1" stroke-dasharray="2 3" vector-effect="non-scaling-stroke"/>
+        <path d="${trend}" fill="none" stroke="var(--text)" stroke-width="2" stroke-linejoin="round" stroke-linecap="round" vector-effect="non-scaling-stroke"/>
+      </svg>
+      ${showDots ? dots.map(d => `<span class="dot ${d.flag?'flag':''}" style="left:${X(d.t)/3}%;top:${Y(d.v)}px"></span>`).join('') : ''}
+      ${ms.map(m => `<span class="ms" title="${m.text}" style="left:${X(m.t)/3}%;top:${Y(msMap.get(m.t) ?? days.at(-1).tr)}px"></span>`).join('')}
+      <span class="lbl" style="top:${top-15}px">${hi.toFixed(1)}</span><span class="lbl" style="top:${bot+1}px">${lo.toFixed(1)}</span>
+      <span class="pt" style="left:${X(days.at(-1).t)/3}%;top:${Y(days.at(-1).tr)}px"></span>`;
+    $('axis').innerHTML = `<span>${fmtDate(new Date(t0))}</span><span>${fmtDate(new Date(t1))}</span>`;
+    const change = days.at(-1).tr - days[0].tr, sgn = change > 0.05 ? '+' : change < -0.05 ? '−' : '±';
+    const nEst = days.filter(d => d.est).length;
+    $('tsum').innerHTML = `Trend ${days.at(-1).tr.toFixed(1)} ${unitTxt} · ${sgn}${Math.abs(change).toFixed(1)} ${unitTxt} over this period${nEst ? ` · ${nEst} day${nEst>1?'s':''} estimated` : ''}
+      <div class="legends"><span class="legend"><i></i>Trend</span><span class="legend"><i class="f"></i>Daily</span><span class="legend"><i class="d"></i>Estimated</span>${dots.some(d=>d.flag)?'<span class="legend"><b></b>Excluded</span>':''}${ms.length?'<span class="legend"><s></s>Milestone</span>':''}</div>`;
+    return;
   }
-  const H = 130, top = 10, bot = 118;
+
+  // other measurements: readings plus a trailing 7-day average (unreliable body-fat readings excluded)
+  const all = h.filter(r => r[k] != null && !(BIA.includes(k) && (A.flags[r.timestamp]||{}).bf) && !(A.flags[r.timestamp]||{}).outlier)
+    .map(r => ({t:+new Date(r.timestamp), v:mval(k, r)})).reverse();
+  all.forEach((p, i) => { let s=0, n=0; for (let j=i; j>=0 && p.t-all[j].t < 7*DAY; j--){ s+=all[j].v; n++; } p.avg = s/n; });
+  const pts = all.filter(p => inRange(p.t));
+  if (pts.length < 2) return empty(all.length<2?'Not enough '+METRICS[k].l.toLowerCase()+' readings yet':'Not enough readings in this period');
   const vals = pts.flatMap(p => [p.v, p.avg]);
   let lo = Math.min(...vals), hi = Math.max(...vals);
-  const pad = Math.max((hi-lo)*0.08, k==='weight_kg'?0.5:0.3); lo -= pad; hi += pad;
+  const pad = Math.max((hi-lo)*0.08, 0.3); lo -= pad; hi += pad;
   const t0 = pts[0].t, t1 = pts.at(-1).t;
   const X = t => t1===t0 ? 150 : (t-t0)/(t1-t0)*300, Y = v => bot - (v-lo)/(hi-lo)*(bot-top);
   const line = key => pts.map((p,i)=>`${i?'L':'M'}${X(p.t).toFixed(1)},${Y(p[key]).toFixed(1)}`).join(' ');
-  let goalLine = '';
-  const goal = me().goal;
-  if (k==='weight_kg' && goal != null){ const gv = conv(goal); if (gv >= lo && gv <= hi)
-    goalLine = `<line x1="0" x2="300" y1="${Y(gv)}" y2="${Y(gv)}" stroke="var(--ok)" stroke-dasharray="3 4" vector-effect="non-scaling-stroke"/>`; }
-  const last = pts.at(-1), dec = k==='bmr_kcal'?0:1;
+  const last = pts.at(-1);
   $('trend').innerHTML = `<svg viewBox="0 0 300 ${H}" preserveAspectRatio="none">
       <line x1="0" x2="300" y1="${top}" y2="${top}" stroke="var(--line)" vector-effect="non-scaling-stroke"/>
       <line x1="0" x2="300" y1="${bot}" y2="${bot}" stroke="var(--line)" vector-effect="non-scaling-stroke"/>
-      ${goalLine}
       <path d="${line('v')}" fill="none" stroke="var(--faint)" stroke-width="1" stroke-linejoin="round" vector-effect="non-scaling-stroke"/>
       <path d="${line('avg')}" fill="none" stroke="var(--text)" stroke-width="2" stroke-linejoin="round" stroke-linecap="round" vector-effect="non-scaling-stroke"/>
     </svg>
@@ -613,7 +832,7 @@ function renderTrend(){
   $('tsum').innerHTML = `Avg ${avg.toFixed(dec)}${unitTxt?' '+unitTxt:''} · ${sgn}${Math.abs(change).toFixed(dec)}${unitTxt?' '+unitTxt:''} over this period
     <div class="legends"><span class="legend"><i></i>7-day average</span><span class="legend"><i class="f"></i>Readings</span></div>`;
 }
-document.querySelectorAll('#rangeSeg button').forEach(b => b.onclick = () => { prefs.range = +b.dataset.v; savePrefs(); renderTrend(); });
+document.querySelectorAll('#rangeSeg button').forEach(b => b.onclick = () => { prefs.range = +b.dataset.v; savePrefs(); render(); });
 $('more').onclick = () => { showAll = !showAll; render(); };
 
 $('csv').onclick = () => {
@@ -638,7 +857,7 @@ function renderWeek(h){
   const wk = h.filter(r => age(r) < 7), prev = h.filter(r => age(r) >= 7 && age(r) < 14);
   $('weekSection').hidden = !wk.length;
   if (!wk.length) return;
-  const avg = (a, k) => { const v = a.filter(r => r[k] != null).map(r => mval(k, r)); return v.length ? v.reduce((x,y)=>x+y)/v.length : null; };
+  const avg = (a, k) => { const v = a.filter(r => r[k] != null && !(BIA.includes(k) && CUR && (CUR.flags[r.timestamp]||{}).bf)).map(r => mval(k, r)); return v.length ? v.reduce((x,y)=>x+y)/v.length : null; };
   const diff = (k, dec=1) => { const a = avg(wk,k), b = avg(prev,k); if (a==null || b==null) return '';
     const d = a - b, s = d > 0.05 ? '+' : d < -0.05 ? '−' : '±';
     const good = k==='muscle_pct' ? d > 0.05 : d < -0.05;
@@ -652,8 +871,14 @@ function renderWeek(h){
   [...days].sort((a,b)=>a-b).forEach(d => { run = (prevDay != null && Math.round((d - prevDay)/DAY) === 1) ? run + 1 : 1; best = Math.max(best, run); prevDay = d; });
   const wkDays = new Set(wk.map(r => new Date(r.timestamp).toDateString())).size;
   const fa = avg(wk,'body_fat_pct'), ma = avg(wk,'muscle_pct');
+  // weight uses the gap-filled daily series so a sparse week isn't skewed
+  const dw = {}, D = (CUR && CUR.daily) || [], last = D.length ? D.at(-1).t : 0;
+  const wkD = D.filter(d => now - d.t < 7*DAY), pvD = D.filter(d => now - d.t >= 7*DAY && now - d.t < 14*DAY);
+  if (wkD.length){ dw.a = conv(meanOf(wkD.map(d => d.v)));
+    if (pvD.length){ const d = dw.a - conv(meanOf(pvD.map(x => x.v))), s = d > 0.05 ? '+' : d < -0.05 ? '−' : '±';
+      dw.html = `<small class="${d<-0.05?'down':''}">${s}${Math.abs(d).toFixed(1)} vs last wk</small>`; } }
   $('stats').innerHTML = `
-    <div class="stat"><span>Avg weight</span><b>${avg(wk,'weight_kg').toFixed(1)}<small style="margin-left:2px">${unit()}</small></b> ${diff('weight_kg')}</div>
+    <div class="stat"><span>Avg weight</span><b>${(dw.a ?? avg(wk,'weight_kg')).toFixed(1)}<small style="margin-left:2px">${unit()}</small></b> ${dw.html ?? diff('weight_kg')}</div>
     <div class="stat"><span>Avg body fat</span><b>${fa!=null?fa.toFixed(1)+'%':'–'}</b> ${diff('body_fat_pct')}</div>
     <div class="stat"><span>Avg muscle</span><b>${ma!=null?ma.toFixed(1)+'%':'–'}</b> ${diff('muscle_pct')}</div>
     <div class="stat"><span>Weigh-ins</span><b>${wkDays}/7 days</b><small>streak ${cur} · best ${best}</small></div>`;
@@ -682,6 +907,13 @@ function openReading(ts){
   $('rGrid').innerHTML = cell('Weight', `${conv(r.weight_kg).toFixed(1)} ${unit()}`) + cell('Body fat', r.body_fat_pct!=null ? r.body_fat_pct+'%' : null)
     + cell('Muscle', r.muscle_pct!=null ? r.muscle_pct+'%' : null) + cell('Water', r.body_water_pct!=null ? r.body_water_pct+'%' : null)
     + cell('BMI', r.bmi) + cell('Source', r.source==='live'?'Weigh-in':r.source==='history'?'Scale memory':r.source==='health'?'Apple Health':r.source);
+  const f = (CUR && CUR.flags[ts]) || {};
+  const why = [f.outlier ? `This reading is ${fmtM(f.dev)} ${f.dev>0?'above':'below'} your trend, so it’s left out of the trend.` : '',
+    f.water ? `This looks like a short-term water swing (${f.dev>0?'+':'−'}${fmtM(f.dev)} that reversed within a few days), so it’s left out of the trend.` : '',
+    f.bf ? 'The body-fat reading looks unusual (dry feet or low batteries can cause this) and is left out of body-composition trends.' : ''].filter(Boolean).join(' ');
+  $('rFlag').hidden = !why; $('rFlag').textContent = why;
+  $('rKeep').hidden = !(f.outlier || f.water);
+  $('rKeep').onclick = () => { saveReading({keep:true}); $('rFlag').hidden = true; $('rKeep').hidden = true; };
   const tags = new Set(r.tags || []);
   const drawTags = () => { $('rTags').innerHTML = TAGS.map(tg => `<button class="chip ${tags.has(tg)?'sel':''}">${tg}</button>`).join('');
     $('rTags').querySelectorAll('.chip').forEach(b => b.onclick = () => { tags.has(b.textContent) ? tags.delete(b.textContent) : tags.add(b.textContent); drawTags(); saveReading({tags:[...tags]}); }); };
@@ -822,7 +1054,7 @@ $('activity').addEventListener('change', () => updUser({activity:+$('activity').
 $('goalIn').addEventListener('change', () => {
   const v = $('goalIn').value.trim(), h = getHist();
   if (!v) return updUser({goal:null, goalStart:null});
-  updUser({goal:+unconv(+v).toFixed(2), goalStart: h[0] ? h[0].weight_kg : null});
+  updUser({goal:+unconv(+v).toFixed(2), goalStart: (CUR && CUR.now) || (h[0] ? h[0].weight_kg : null), goalSetAt:new Date().toISOString()});
 });
 document.querySelectorAll('#settings .seg').forEach(seg => {
   const key = seg.dataset.for, target = $(key);
