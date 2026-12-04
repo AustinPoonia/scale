@@ -14,11 +14,11 @@
 <style>
 :root{
   --bg:#fafafa; --surface:#ffffff; --text:#0a0a0a; --muted:#737373; --faint:#a3a3a3;
-  --line:#ebebeb; --btn:#0a0a0a; --btn-text:#fafafa; --ok:#16a34a; --warn:#b45309; --down:#16a34a; --up:#737373;
+  --line:#ebebeb; --btn:#0a0a0a; --btn-text:#fafafa; --ok:#16a34a; --warn:#c2410c; --bad:#dc2626; --down:#16a34a;
 }
 @media (prefers-color-scheme:dark){:root{
   --bg:#0a0a0a; --surface:#141414; --text:#f5f5f5; --muted:#8a8a8a; --faint:#5c5c5c;
-  --line:#232323; --btn:#f5f5f5; --btn-text:#0a0a0a; --ok:#22c55e; --warn:#fbbf24; --down:#22c55e; --up:#8a8a8a;
+  --line:#232323; --btn:#f5f5f5; --btn-text:#0a0a0a; --ok:#22c55e; --warn:#fb923c; --bad:#f87171; --down:#22c55e;
 }}
 [hidden]{display:none!important}
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
@@ -33,21 +33,30 @@ button:disabled{cursor:default}
 
 /* header */
 header{display:flex;align-items:center;justify-content:space-between;height:44px}
-.brand{font-size:15px;font-weight:600;letter-spacing:-.01em;display:flex;align-items:center;gap:8px}
-.dot{width:7px;height:7px;border-radius:50%;background:var(--faint);transition:background .3s}
+.who{position:relative;display:flex;align-items:center;gap:8px;font-size:15px;font-weight:600;letter-spacing:-.01em}
+.who select{position:absolute;inset:0;opacity:0;font-size:16px;cursor:pointer}
+.who svg{color:var(--muted)}
+.dot{width:7px;height:7px;border-radius:50%;background:var(--faint);transition:background .3s;flex:none}
 .dot.on{background:var(--ok)}
+.hright{display:flex;align-items:center;gap:6px}
+.batt{display:flex;align-items:center;gap:5px;font-size:12px;color:var(--muted)}
+.batt.low{color:var(--warn)}
 .icon-btn{width:36px;height:36px;display:grid;place-items:center;border-radius:50%;color:var(--muted)}
 .icon-btn:hover{background:var(--line)}
 
 /* hero */
-.hero{text-align:center;padding:56px 0 40px}
+.hero{text-align:center;padding:52px 0 36px}
 .reading{font-size:84px;font-weight:200;letter-spacing:-.045em;line-height:1;margin:0}
 .reading .u{font-size:22px;font-weight:400;letter-spacing:0;color:var(--muted);margin-left:6px}
 .reading.placeholder{color:var(--faint)}
 .reading.live{color:var(--muted)}
 .delta{font-size:14px;color:var(--muted);margin-top:14px;min-height:21px}
 .delta .down{color:var(--down)}
-#status{font-size:14px;color:var(--muted);margin-top:4px;min-height:21px}
+.goal{max-width:260px;margin:14px auto 0;font-size:13px;color:var(--muted)}
+.bar{height:3px;background:var(--line);border-radius:2px;margin-bottom:8px;overflow:hidden}
+.bar i{display:block;height:100%;background:var(--text);border-radius:2px;transition:width .4s}
+#status{font-size:14px;color:var(--muted);margin-top:8px;min-height:21px}
+#status.warn{color:var(--warn)}
 #nobt{font-size:14px;color:var(--warn);margin:8px auto 0;max-width:380px}
 
 .primary{display:block;width:100%;height:52px;border-radius:14px;background:var(--btn);color:var(--btn-text);
@@ -58,7 +67,7 @@ header{display:flex;align-items:center;justify-content:space-between;height:44px
 
 /* sections */
 section{margin-top:44px}
-.section-head{display:flex;justify-content:space-between;align-items:baseline;margin-bottom:6px}
+.section-head{display:flex;justify-content:space-between;align-items:baseline;margin-bottom:6px;gap:12px}
 h2{font-size:13px;font-weight:500;color:var(--muted);margin:0;letter-spacing:.01em}
 .links{display:flex;gap:16px}
 .links button{font-size:13px;color:var(--muted)}
@@ -66,16 +75,32 @@ h2{font-size:13px;font-weight:500;color:var(--muted);margin:0;letter-spacing:.01
 
 /* metrics */
 .metrics{display:grid;grid-template-columns:1fr 1fr;column-gap:24px}
-.metric{display:flex;justify-content:space-between;align-items:baseline;padding:14px 0;border-bottom:1px solid var(--line)}
-.metric span{font-size:14px;color:var(--muted)}
+.metric{display:flex;justify-content:space-between;align-items:center;padding:12px 0;border-bottom:1px solid var(--line);text-align:left;min-height:56px}
+.metric span{font-size:14px;color:var(--muted);line-height:1.3}
+.metric em{display:block;font-style:normal;font-size:11px;margin-top:1px}
 .metric b{font-size:16px;font-weight:500}
 .metric b small{font-size:12px;font-weight:400;color:var(--muted);margin-left:2px}
+.r-ok{color:var(--ok)} .r-warn{color:var(--warn)} .r-bad{color:var(--bad)}
 .note{font-size:14px;color:var(--muted);padding:14px 0;border-bottom:1px solid var(--line);grid-column:1/-1}
 
 /* trend */
-.trend{position:relative;height:96px;margin-top:8px}
+.chips{display:flex;gap:6px;overflow-x:auto;scrollbar-width:none;margin:2px -20px 14px;padding:0 20px}
+.chips::-webkit-scrollbar{display:none}
+.chip{flex:none;font-size:13px;padding:5px 11px;border-radius:999px;border:1px solid var(--line);color:var(--muted)}
+.chip.sel{background:var(--text);border-color:var(--text);color:var(--bg)}
+.seg{display:inline-flex;background:var(--line);border-radius:9px;padding:2px}
+.seg button{font-size:12px;padding:4px 10px;border-radius:7px;color:var(--muted)}
+.seg button.sel{background:var(--surface);color:var(--text);box-shadow:0 1px 2px rgba(0,0,0,.08)}
+.trend{position:relative;height:130px}
 .trend svg{width:100%;height:100%;overflow:visible;display:block}
 .trend .lbl{position:absolute;right:0;font-size:11px;color:var(--faint)}
+.trend .pt{position:absolute;width:8px;height:8px;border-radius:50%;background:var(--text);margin:-4px 0 0 -4px}
+.axis{display:flex;justify-content:space-between;font-size:11px;color:var(--faint);margin-top:6px}
+.tsum{font-size:13px;color:var(--muted);margin-top:10px}
+.legends{display:flex;gap:14px;margin-top:4px}
+.legend{display:inline-flex;align-items:center;gap:6px;font-size:12px;color:var(--faint)}
+.legend i{display:inline-block;width:14px;height:0;border-top:2px solid var(--text)}
+.legend i.f{border-top:1px solid var(--faint)}
 
 /* history */
 .hist-row{display:flex;justify-content:space-between;align-items:baseline;padding:13px 0;border-bottom:1px solid var(--line)}
@@ -95,15 +120,14 @@ dialog::backdrop{background:rgba(0,0,0,.35);backdrop-filter:blur(2px)}
 .sheet-head{display:flex;justify-content:space-between;align-items:center;margin-bottom:8px}
 .sheet-head h3{margin:0;font-size:17px;font-weight:600}
 .done{font-size:15px;font-weight:600}
-.group-title{font-size:12px;color:var(--muted);margin:22px 0 4px;text-transform:uppercase;letter-spacing:.06em}
+.group-title{font-size:12px;color:var(--muted);margin:24px 0 4px;text-transform:uppercase;letter-spacing:.06em}
 .field{display:flex;justify-content:space-between;align-items:center;min-height:48px;border-bottom:1px solid var(--line);gap:12px;font-size:15px}
-.field input[type=number],.field select{font:inherit;color:var(--text);background:transparent;border:0;text-align:right;
-  -webkit-appearance:none;appearance:none;padding:6px 0;outline:none;min-width:0;width:140px}
+.field input[type=number],.field input[type=text],.field select{font:inherit;color:var(--text);background:transparent;border:0;text-align:right;
+  -webkit-appearance:none;appearance:none;padding:6px 0;outline:none;min-width:0;width:150px}
+.field input::placeholder{color:var(--faint)}
 .field select{direction:rtl;cursor:pointer}
 .field select option{direction:ltr}
-.seg{display:inline-flex;background:var(--line);border-radius:9px;padding:2px}
-.seg button{font-size:13px;padding:5px 12px;border-radius:7px;color:var(--muted)}
-.seg button.sel{background:var(--surface);color:var(--text);box-shadow:0 1px 2px rgba(0,0,0,.08)}
+.field .seg button{font-size:13px;padding:5px 12px}
 .switch{position:relative;width:44px;height:26px;flex:none}
 .switch input{opacity:0;width:100%;height:100%;margin:0;position:absolute;cursor:pointer;z-index:1}
 .switch i{position:absolute;inset:0;background:var(--line);border-radius:13px;transition:background .2s}
@@ -111,11 +135,20 @@ dialog::backdrop{background:rgba(0,0,0,.35);backdrop-filter:blur(2px)}
   box-shadow:0 1px 3px rgba(0,0,0,.2);transition:transform .2s}
 .switch input:checked+i{background:var(--ok)}
 .switch input:checked+i:after{transform:translateX(18px)}
-.hgt{display:flex;align-items:baseline;gap:4px}
-.field .hgt input{width:44px}
-.field .hgt small{font-size:13px;color:var(--muted);margin-right:6px}
-.field .hgt small:last-child{margin-right:0}
-.hint{font-size:12px;color:var(--faint);margin-top:8px}
+.sfx{display:flex;align-items:baseline;gap:4px}
+.field .sfx input{width:52px}
+.field .sfx small{font-size:13px;color:var(--muted);margin-right:6px}
+.field .sfx small:last-child{margin-right:0}
+.field .sfx input.wide{width:90px}
+.hint{font-size:12px;color:var(--faint);margin-top:8px;line-height:1.45}
+.danger{display:block;margin-top:14px;font-size:14px;color:var(--bad)}
+details{margin-top:10px;font-size:13px;color:var(--muted)}
+summary{cursor:pointer;color:var(--text);font-size:14px;list-style:none;padding:6px 0}
+summary::-webkit-details-marker{display:none}
+summary:after{content:" ›";color:var(--faint)}
+details[open] summary:after{content:" ⌄"}
+details ol{margin:6px 0 0;padding-left:20px;line-height:1.55}
+details code{font:12px ui-monospace,Menlo,monospace;background:var(--bg);padding:1px 5px;border-radius:5px;color:var(--text)}
 pre{font:11px/1.5 ui-monospace,Menlo,monospace;color:var(--muted);background:var(--bg);border-radius:10px;padding:10px;
   max-height:180px;overflow:auto;white-space:pre-wrap;margin:10px 0 0}
 </style>
@@ -123,15 +156,26 @@ pre{font:11px/1.5 ui-monospace,Menlo,monospace;color:var(--muted);background:var
 <body>
 <main>
   <header>
-    <div class="brand"><span class="dot" id="dot"></span>Scale</div>
-    <button class="icon-btn" id="openSettings" aria-label="Settings">
-      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg>
-    </button>
+    <label class="who">
+      <span class="dot" id="dot"></span><span id="whoName">Me</span>
+      <svg width="12" height="12" viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M3 4.5 6 7.5 9 4.5"/></svg>
+      <select id="whoSel" aria-label="Switch person"></select>
+    </label>
+    <div class="hright">
+      <span class="batt" id="batt" hidden title="Scale battery">
+        <svg width="20" height="11" viewBox="0 0 20 11" fill="none"><rect x=".75" y=".75" width="16.5" height="9.5" rx="2.25" stroke="currentColor" stroke-width="1.2"/><rect x="18.2" y="3.5" width="1.3" height="4" rx=".6" fill="currentColor"/><rect id="battFill" x="2.25" y="2.25" width="13.5" height="6.5" rx="1" fill="currentColor"/></svg>
+        <span id="battPct"></span>
+      </span>
+      <button class="icon-btn" id="openSettings" aria-label="Settings">
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg>
+      </button>
+    </div>
   </header>
 
   <div class="hero">
-    <p class="reading placeholder" id="live">––.–<span class="u">kg</span></p>
+    <p class="reading placeholder" id="live">––.–<span class="u">lb</span></p>
     <div class="delta" id="delta"></div>
+    <div class="goal" id="goal" hidden><div class="bar"><i id="goalBar"></i></div><span id="goalText"></span></div>
     <div id="status"></div>
     <div id="nobt" hidden></div>
   </div>
@@ -140,13 +184,18 @@ pre{font:11px/1.5 ui-monospace,Menlo,monospace;color:var(--muted);background:var
   <button class="secondary" id="disconnect" hidden>Disconnect</button>
 
   <section id="compSection" hidden>
-    <div class="section-head"><h2 id="compTitle">Body composition</h2></div>
+    <div class="section-head"><h2 id="compTitle">Body composition</h2>
+      <div class="links"><button id="sendHealth" hidden>Send to Health</button></div></div>
     <div class="metrics" id="metrics"></div>
   </section>
 
   <section id="trendSection" hidden>
-    <div class="section-head"><h2>Trend</h2><span class="links" id="trendRange" style="font-size:13px;color:var(--faint)"></span></div>
+    <div class="section-head"><h2>Trend</h2>
+      <span class="seg" id="rangeSeg"><button data-v="7">W</button><button data-v="30">M</button><button data-v="90">3M</button><button data-v="365">Y</button><button data-v="0">All</button></span></div>
+    <div class="chips" id="chips"></div>
     <div class="trend" id="trend"></div>
+    <div class="axis" id="axis"></div>
+    <div class="tsum" id="tsum"></div>
   </section>
 
   <section>
@@ -163,23 +212,43 @@ pre{font:11px/1.5 ui-monospace,Menlo,monospace;color:var(--muted);background:var
   <div class="sheet">
     <div class="sheet-head"><h3>Settings</h3><button class="done" id="closeSettings">Done</button></div>
 
-    <div class="group-title">Profile</div>
-    <div class="field" id="hImp">Height<span class="hgt"><input id="hft" type="number" inputmode="numeric" min="3" max="7"><small>ft</small><input id="hin" type="number" inputmode="numeric" min="0" max="11"><small>in</small></span></div>
-    <label class="field" id="hMet" hidden>Height<span class="hgt"><input id="hcm" type="number" inputmode="decimal"><small>cm</small></span></label>
-    <input type="hidden" id="height" value="175.3">
-    <label class="field">Age<input id="age" type="number" inputmode="numeric" value="35"></label>
+    <div class="group-title">Person</div>
+    <label class="field">Name<input id="pname" type="text" placeholder="Name" autocomplete="off"></label>
+    <div class="field" id="hImp">Height<span class="sfx"><input id="hft" type="number" inputmode="numeric"><small>ft</small><input id="hin" type="number" inputmode="numeric"><small>in</small></span></div>
+    <label class="field" id="hMet" hidden>Height<span class="sfx"><input id="hcm" type="number" inputmode="decimal" class="wide"><small>cm</small></span></label>
+    <label class="field">Age<input id="age" type="number" inputmode="numeric"></label>
     <div class="field">Sex<span class="seg" data-for="sex"><button data-v="male">Male</button><button data-v="female">Female</button></span></div>
     <label class="field">Activity
       <select id="activity"><option value="0">Low</option><option value="1">Moderate</option><option value="2">High</option></select></label>
-    <div class="field">Weight units<span class="seg" data-for="unit"><button data-v="lb">lb</button><button data-v="kg">kg</button></span></div>
-    <div class="field">Height units<span class="seg" data-for="hunit"><button data-v="ft">ft / in</button><button data-v="cm">cm</button></span></div>
+    <label class="field">Goal weight<span class="sfx"><input id="goalIn" type="number" inputmode="decimal" class="wide" placeholder="None"><small id="goalUnit">lb</small></span></label>
     <input type="hidden" id="sex" value="male"><input type="hidden" id="unit" value="lb"><input type="hidden" id="hunit" value="ft">
-    <p class="hint">Body composition is estimated from your profile and the scale's bio-impedance reading.</p>
+    <p class="hint">Readings stored on the scale are added to whoever is selected when you connect. Body composition is an estimate from the scale's bio-impedance reading; ranges are general guidelines, not medical advice.</p>
+    <button class="danger" id="removePerson" hidden>Remove this person</button>
+
+    <div class="group-title">Units</div>
+    <div class="field">Weight<span class="seg" data-for="unit"><button data-v="lb">lb</button><button data-v="kg">kg</button></span></div>
+    <div class="field">Height<span class="seg" data-for="hunit"><button data-v="ft">ft / in</button><button data-v="cm">cm</button></span></div>
+
+    <div class="group-title">Apple Health</div>
+    <label class="field">Send each weigh-in to Health<span class="switch"><input type="checkbox" id="health"><i></i></span></label>
+    <details>
+      <summary>Set up the “Log Scale” shortcut</summary>
+      <ol>
+        <li>Open the <b>Shortcuts</b> app, tap <b>+</b>, and name the shortcut <code>Log Scale</code>.</li>
+        <li>Add <b>Get Dictionary from Input</b> (input: Shortcut Input).</li>
+        <li>Add <b>Get Dictionary Value</b> for key <code>weight_lb</code>, then <b>Log Health Sample</b> → Type <b>Weight</b>, Value = Dictionary Value, Unit <b>lb</b>.</li>
+        <li>Add <b>Get Dictionary Value</b> for key <code>body_fat_pct</code>, then <b>If</b> Dictionary Value <b>has any value</b> → <b>Log Health Sample</b> → Type <b>Body Fat Percentage</b>, Value = Dictionary Value.</li>
+        <li>Optional: repeat step 4 with <code>bmi</code> → <b>Body Mass Index</b> and <code>lean_mass_lb</code> → <b>Lean Body Mass</b> (lb).</li>
+        <li>Optional: end with <b>Open URLs</b> → this page's address to jump back here.</li>
+      </ol>
+      <p class="hint">The first run asks for permission to write to Health. Readings synced from the scale's memory aren't sent automatically — use “Send to Health” for those.</p>
+    </details>
 
     <div class="group-title">Device</div>
     <label class="field">Erase scale memory after sync<span class="switch"><input type="checkbox" id="clear"><i></i></span></label>
     <label class="field">Show all Bluetooth devices<span class="switch"><input type="checkbox" id="showall"><i></i></span></label>
     <label class="field">Show raw Bluetooth frames<span class="switch"><input type="checkbox" id="raw"><i></i></span></label>
+    <div class="field">Scale battery<span id="battInfo" style="color:var(--muted)">Unknown</span></div>
     <pre id="log" hidden></pre>
   </div>
 </dialog>
@@ -189,38 +258,32 @@ const $ = id => document.getElementById(id);
 const U = n => `0000${n.toString(16).padStart(4,'0')}-0000-1000-8000-00805f9b34fb`;
 const SVC = {classic:U(0xfff0), neu:U(0xffb0), wss:U(0x181d), bcs:U(0x181b), batt:U(0x180f)};
 const CH  = {cN:U(0xfff4), cW:U(0xfff1), nN:U(0xffb2), nW:U(0xffb1), weight:U(0x2a9d), comp:U(0x2a9c), batt:U(0x2a19)};
-const KG_LB = 0.45359237;
+const KG_LB = 0.45359237, DAY = 864e5;
 const store = { get(k,d){try{return JSON.parse(localStorage.getItem(k))??d}catch{return d}}, set(k,v){try{localStorage.setItem(k,JSON.stringify(v))}catch{}} };
 
-// ---------- profile / settings ----------
-const PF = ['height','age','sex','activity','unit','hunit'];
-const prof = store.get('profile', null);
-if (prof) PF.forEach(k => { if (prof[k] != null) $(k).value = prof[k]; });
-if (prof && !prof.imperial){ $('unit').value = 'lb'; }          // one-time switch to imperial
-PF.forEach(k => $(k).addEventListener('change', saveProfile));
-document.querySelectorAll('.seg').forEach(seg => {
-  const target = $(seg.dataset.for);
-  const sync = () => seg.querySelectorAll('button').forEach(b => b.classList.toggle('sel', b.dataset.v === target.value));
-  seg.querySelectorAll('button').forEach(b => b.onclick = () => { target.value = b.dataset.v; sync(); syncHeight(); saveProfile(); });
-  sync();
-});
-// height: stored in cm, entered as ft/in (imperial) or cm (metric)
-function syncHeight(){
-  const cm = +$('height').value, imp = $('hunit').value === 'ft';
-  $('hImp').hidden = !imp; $('hMet').hidden = imp;
-  const inches = Math.round(cm / 2.54);
-  $('hft').value = Math.floor(inches / 12); $('hin').value = inches % 12; $('hcm').value = Math.round(cm);
+// ---------- data: people, prefs, per-person history ----------
+let users = store.get('users', null), prefs = store.get('prefs', null), firstRun = false;
+if (!users){                                    // migrate the single-profile version
+  const old = store.get('profile', null); firstRun = !old;
+  users = [{id:'u1', name:'Me', height:+(old?.height||175.3), age:+(old?.age||35), sex:old?.sex||'male', activity:+(old?.activity||0), goal:null, goalStart:null}];
+  store.set('history:u1', store.get('history', []));
+  prefs = {unit:old?.unit||'lb', hunit:old?.hunit||'ft', active:'u1', health:false, clear:false, showall:false, range:30, metric:'weight_kg'};
+  if (old && !old.imperial) prefs.unit = 'lb';
+  store.set('users', users); store.set('prefs', prefs);
 }
-const setHeight = cm => { if (cm > 50 && cm < 260){ $('height').value = cm.toFixed(1); saveProfile(); } };
-['hft','hin'].forEach(id => $(id).addEventListener('change', () => setHeight(((+$('hft').value||0)*12 + (+$('hin').value||0)) * 2.54)));
-$('hcm').addEventListener('change', () => setHeight(+$('hcm').value));
-syncHeight();
-function saveProfile(){ const p={imperial:true}; PF.forEach(k=>p[k]=$(k).value); store.set('profile',p); render(); if (lastLive) showMetrics(lastLive); }
-function profile(){ return {h:+$('height').value, age:+$('age').value, male:$('sex').value==='male'?1:0, act:+$('activity').value, unit:$('unit').value}; }
-$('openSettings').onclick = () => $('settings').showModal();
-$('closeSettings').onclick = () => $('settings').close();
-$('settings').addEventListener('click', e => { if (e.target === $('settings')) $('settings').close(); });
-if (!prof) setTimeout(() => $('settings').showModal(), 300);   // first run: ask for profile
+prefs = Object.assign({unit:'lb', hunit:'ft', active:users[0].id, health:false, clear:false, showall:false, range:30, metric:'weight_kg'}, prefs);
+const me = () => users.find(u => u.id === prefs.active) || users[0];
+const saveUsers = () => store.set('users', users);
+const savePrefs = () => store.set('prefs', prefs);
+const getHist = () => store.get('history:' + me().id, []);
+const setHist = h => store.set('history:' + me().id, h);
+
+// ---------- units ----------
+const unit = () => prefs.unit;
+const conv = kg => unit()==='lb' ? kg/KG_LB : kg;
+const unconv = v => unit()==='lb' ? v*KG_LB : v;
+const fmtMass = kg => `${conv(kg).toFixed(1)}<small>${unit()}</small>`;
+function profile(){ const u = me(); return {h:+u.height, age:+u.age, male:u.sex==='male'?1:0, act:+u.activity, unit:unit()}; }
 
 // ---------- body composition (OneByone / iWellness formulas) ----------
 function bodyComp(w, z){
@@ -246,98 +309,276 @@ function bodyComp(w, z){
     lean_mass_kg:+lbm.toFixed(2), bmr_kcal:Math.round(370+21.6*lbm)});
 }
 
-// ---------- UI ----------
-const LABELS = [['body_fat_pct','Body fat','%'],['muscle_pct','Muscle','%'],['body_water_pct','Water','%'],
-  ['bone_kg','Bone','mass'],['visceral_fat','Visceral fat',''],['lean_mass_kg','Lean mass','mass'],
-  ['bmi','BMI',''],['bmr_kcal','BMR','kcal']];
-const unit = () => $('unit').value;
-const conv = kg => unit()==='lb' ? kg/KG_LB : kg;
-const fmtMass = kg => `${conv(kg).toFixed(1)}<small>${unit()}</small>`;
-const status = s => $('status').textContent = s;
+// ---------- healthy ranges (general guidelines) ----------
+function range(k, v){
+  if (v == null) return null;
+  const u = me(), male = u.sex === 'male', age = +u.age;
+  const band = (lo, hi, vhi) => v < lo ? ['Low','r-warn'] : v < hi ? ['Normal','r-ok'] : (vhi != null && v >= vhi) ? ['Very high','r-bad'] : ['High','r-warn'];
+  switch (k){
+    case 'bmi': return band(18.5, 25, 30);
+    case 'visceral_fat': return v < 10 ? ['Normal','r-ok'] : v < 15 ? ['High','r-warn'] : ['Very high','r-bad'];
+    case 'body_water_pct': return male ? band(50, 65.01) : band(45, 60.01);
+    case 'body_fat_pct': {
+      const t = male ? (age<40?[8,20,25]: age<60?[11,22,28]:[13,25,30]) : (age<40?[21,33,39]: age<60?[23,34,40]:[24,36,42]);
+      return band(...t);
+    }
+  }
+  return null;
+}
+
+// ---------- UI helpers ----------
+const METRICS = {
+  weight_kg:{l:'Weight',mass:true}, body_fat_pct:{l:'Body fat',u:'%'}, muscle_pct:{l:'Muscle',u:'%'},
+  body_water_pct:{l:'Water',u:'%'}, bone_kg:{l:'Bone',mass:true}, visceral_fat:{l:'Visceral fat',u:''},
+  lean_mass_kg:{l:'Lean mass',mass:true}, bmi:{l:'BMI',u:''}, bmr_kcal:{l:'BMR',u:'kcal'}};
+const COMP = ['body_fat_pct','muscle_pct','body_water_pct','bone_kg','visceral_fat','lean_mass_kg','bmi','bmr_kcal'];
+const CHIPS = ['weight_kg','body_fat_pct','muscle_pct','body_water_pct','bone_kg','visceral_fat','bmi','lean_mass_kg'];
+const mval = (k, r) => r[k] == null ? null : METRICS[k].mass ? conv(r[k]) : +r[k];
+const munit = k => METRICS[k].mass ? unit() : METRICS[k].u;
+const status = (s, warn) => { $('status').textContent = s; $('status').className = warn ? 'warn' : ''; };
 const log = s => { const l=$('log'); l.textContent += s+'\n'; l.scrollTop=1e9; };
-$('raw').onchange = e => $('log').hidden = !e.target.checked;
 const hex = dv => [...new Uint8Array(dv.buffer||dv)].map(x=>x.toString(16).padStart(2,'0').toUpperCase()).join(' ');
-let lastLive = null;
+const fmtDate = d => d.toLocaleDateString(undefined,{month:'short',day:'numeric'});
+const fmtDay = d => {
+  const t = new Date(); t.setHours(0,0,0,0); const x = new Date(d); x.setHours(0,0,0,0);
+  const diff = Math.round((t - x)/DAY);
+  return diff===0 ? 'Today' : diff===1 ? 'Yesterday' : d.toLocaleDateString(undefined,{weekday:'short',month:'short',day:'numeric'});
+};
+let lastLive = null, showAll = false;
 
 function showLive(kg, done){
   const el = $('live');
   el.className = 'reading' + (done ? '' : ' live');
   el.innerHTML = `${conv(kg).toFixed(1)}<span class="u">${unit()}</span>`;
 }
-function showMetrics(m){
-  $('compSection').hidden = false;
-  const rows = LABELS.filter(([k])=>m[k]!=null);
-  $('metrics').innerHTML = rows.map(([k,l,u])=>
-    `<div class="metric"><span>${l}</span><b>${u==='mass'?fmtMass(m[k]):m[k]+(u?`<small>${u}</small>`:'')}</b></div>`).join('')
-    + (m.body_fat_pct==null ? '<div class="note">Stand barefoot with dry feet for a body composition reading.</div>' : '');
-}
+
 function record(m, source, when){
   const r = Object.assign({timestamp:(when||new Date()).toISOString(), source}, m);
-  const h = store.get('history', []);
+  const h = getHist();
   if (!h.some(x=>x.timestamp===r.timestamp && x.weight_kg===r.weight_kg)) h.push(r);
-  h.sort((a,b)=>a.timestamp<b.timestamp?1:-1); store.set('history', h);
-  if (source==='live'){ lastLive = m; showLive(m.weight_kg,true); showMetrics(m); }
+  h.sort((a,b)=>a.timestamp<b.timestamp?1:-1); setHist(h);
+  if (source==='live'){
+    lastLive = r; showLive(m.weight_kg,true);
+    if (prefs.health) setTimeout(() => sendToHealth(r), 1500);
+  }
   render();
 }
 
-const fmtDate = d => d.toLocaleDateString(undefined,{month:'short',day:'numeric'});
-const fmtDay = d => {
-  const t = new Date(); t.setHours(0,0,0,0); const x = new Date(d); x.setHours(0,0,0,0);
-  const diff = Math.round((t - x)/864e5);
-  return diff===0 ? 'Today' : diff===1 ? 'Yesterday' : d.toLocaleDateString(undefined,{weekday:'short',month:'short',day:'numeric'});
-};
-let showAll = false;
-$('more').onclick = () => { showAll = !showAll; render(); };
+// ---------- Apple Health via Shortcuts ----------
+function sendToHealth(r){
+  const p = {date:r.timestamp, weight_lb:+(r.weight_kg/KG_LB).toFixed(1), weight_kg:+r.weight_kg.toFixed(2), bmi:r.bmi};
+  if (r.body_fat_pct != null) Object.assign(p, {body_fat_pct:r.body_fat_pct,
+    lean_mass_lb:+(r.lean_mass_kg/KG_LB).toFixed(1), lean_mass_kg:r.lean_mass_kg});
+  location.href = 'shortcuts://run-shortcut?name=' + encodeURIComponent('Log Scale') + '&input=text&text=' + encodeURIComponent(JSON.stringify(p));
+}
+$('sendHealth').onclick = () => { const r = lastLive || getHist()[0]; if (r) sendToHealth(r); };
 
+// ---------- goal ----------
+function goalInfo(h){
+  const u = me(); if (u.goal == null || !h.length) return null;
+  const cur = h[0].weight_kg, goal = u.goal, start = u.goalStart ?? cur;
+  const remaining = goal - cur;                       // kg, sign = direction still to go
+  const total = goal - start;
+  const reached = Math.abs(remaining) < 0.1 || (total !== 0 && Math.sign(remaining) !== Math.sign(total));
+  const pct = reached ? 100 : total === 0 ? 0 : Math.max(0, Math.min(100, (1 - remaining/total) * 100));
+  // pace: least-squares slope over the last 30 days
+  const now = +new Date(h[0].timestamp), pts = h.filter(r => now - new Date(r.timestamp) <= 30*DAY);
+  let eta = null;
+  if (!reached && pts.length >= 3){
+    const xs = pts.map(r => (new Date(r.timestamp) - now)/DAY), ys = pts.map(r => r.weight_kg);
+    const mx = xs.reduce((a,b)=>a+b)/xs.length, my = ys.reduce((a,b)=>a+b)/ys.length;
+    const sxx = xs.reduce((a,x)=>a+(x-mx)**2,0);
+    if (sxx > 0 && Math.max(...xs) - Math.min(...xs) >= 5){
+      const slope = xs.reduce((a,x,i)=>a+(x-mx)*(ys[i]-my),0)/sxx;   // kg/day
+      if (Math.sign(slope) === Math.sign(remaining) && Math.abs(slope) > 0.005){
+        const days = remaining/slope; if (days < 730) eta = new Date(now + days*DAY);
+      }
+    }
+  }
+  return {reached, pct, remaining, eta};
+}
+
+// ---------- render ----------
 function render(){
-  const h = store.get('history', []);
-  // hero placeholder + delta
+  const h = getHist(), u = me();
+  $('whoName').textContent = u.name || 'Me';
+  $('whoSel').innerHTML = users.map(x=>`<option value="${x.id}" ${x.id===u.id?'selected':''}>${(x.name||'Unnamed').replace(/</g,'&lt;')}</option>`).join('') + '<option value="__add">Add person…</option>';
+
+  // hero
   if (!lastLive){
-    if (h[0]){ const el=$('live'); el.className='reading'; el.innerHTML=`${conv(h[0].weight_kg).toFixed(1)}<span class="u">${unit()}</span>`; }
-    else { $('live').className='reading placeholder'; $('live').innerHTML = `––.–<span class="u">${unit()}</span>`; }
-  } else $('compTitle').textContent = 'Body composition';
+    const el = $('live');
+    if (h[0]){ el.className='reading'; el.innerHTML=`${conv(h[0].weight_kg).toFixed(1)}<span class="u">${unit()}</span>`; }
+    else { el.className='reading placeholder'; el.innerHTML=`––.–<span class="u">${unit()}</span>`; }
+  }
   if (h.length >= 2){
     const d = conv(h[0].weight_kg) - conv(h[1].weight_kg);
     const sign = d > 0.05 ? '+' : d < -0.05 ? '−' : '±';
     $('delta').innerHTML = `<span class="${d<-0.05?'down':''}">${sign}${Math.abs(d).toFixed(1)} ${unit()}</span> since ${fmtDate(new Date(h[1].timestamp))}`;
   } else $('delta').textContent = h[0] ? `Last weighed ${fmtDay(new Date(h[0].timestamp)).toLowerCase()}` : '';
 
-  // history list
+  const g = goalInfo(h);
+  $('goal').hidden = !g;
+  if (g){
+    $('goalBar').style.width = g.pct.toFixed(0) + '%';
+    $('goalText').textContent = g.reached ? `Goal of ${conv(u.goal).toFixed(1)} ${unit()} reached`
+      : `${Math.abs(conv(g.remaining)).toFixed(1)} ${unit()} to goal` + (g.eta ? ` · on pace for ${fmtDate(g.eta)}` : '');
+  }
+
+  // body composition
+  const comp = lastLive || h[0];
+  $('compSection').hidden = !comp;
+  if (comp){
+    $('compTitle').textContent = 'Body composition' + (lastLive ? '' : ' · ' + fmtDate(new Date(comp.timestamp)));
+    $('metrics').innerHTML = COMP.filter(k => comp[k] != null).map(k => {
+      const r = range(k, comp[k]), M = METRICS[k];
+      const val = M.mass ? fmtMass(comp[k]) : comp[k] + (M.u ? `<small>${M.u}</small>` : '');
+      return `<button class="metric" data-k="${k}"><span>${M.l}${r?`<em class="${r[1]}">${r[0]}</em>`:''}</span><b>${val}</b></button>`;
+    }).join('') + (comp.body_fat_pct == null ? '<div class="note">Stand barefoot with dry feet for a body composition reading.</div>' : '');
+    $('metrics').querySelectorAll('.metric').forEach(b => b.onclick = () => {
+      if (!CHIPS.includes(b.dataset.k)) return;
+      prefs.metric = b.dataset.k; savePrefs(); renderTrend(); $('trendSection').scrollIntoView({behavior:'smooth', block:'start'});
+    });
+  }
+  $('sendHealth').hidden = !(prefs.health && comp);
+
+  renderTrend();
+
+  // history
   const list = showAll ? h : h.slice(0, 7);
   $('hist').innerHTML = h.length ? list.map(r=>{ const d=new Date(r.timestamp);
     return `<div class="hist-row"><div class="d">${fmtDay(d)}<small>${d.toLocaleTimeString(undefined,{hour:'numeric',minute:'2-digit'})}</small></div>
       <div class="w">${conv(r.weight_kg).toFixed(1)} ${unit()}<small>${r.body_fat_pct!=null?r.body_fat_pct+'% fat':'&nbsp;'}</small></div></div>`; }).join('')
     : '<div class="empty">No measurements yet.</div>';
   $('more').hidden = h.length <= 7; $('more').textContent = showAll ? 'Show less' : `Show all ${h.length}`;
-
-  // trend
-  const pts = h.slice(0, 30).reverse();
-  $('trendSection').hidden = pts.length < 2;
-  if (pts.length >= 2){
-    const ys = pts.map(r=>conv(r.weight_kg)), t0=+new Date(pts[0].timestamp), t1=+new Date(pts.at(-1).timestamp);
-    let lo=Math.min(...ys), hi=Math.max(...ys); if (hi-lo<1){ const m=(hi+lo)/2; lo=m-.5; hi=m+.5; }
-    const X = r => t1===t0 ? 0 : (new Date(r.timestamp)-t0)/(t1-t0)*300, Y = v => 88-(v-lo)/(hi-lo)*80;
-    const path = pts.map((r,i)=>`${i?'L':'M'}${X(r).toFixed(1)},${Y(ys[i]).toFixed(1)}`).join(' ');
-    const last = pts.at(-1);
-    $('trend').innerHTML = `<svg viewBox="0 0 300 96" preserveAspectRatio="none">
-      <line x1="0" x2="300" y1="${Y(hi)}" y2="${Y(hi)}" stroke="var(--line)" vector-effect="non-scaling-stroke"/>
-      <line x1="0" x2="300" y1="${Y(lo)}" y2="${Y(lo)}" stroke="var(--line)" vector-effect="non-scaling-stroke"/>
-      <path d="${path}" fill="none" stroke="var(--text)" stroke-width="1.75" stroke-linejoin="round" stroke-linecap="round" vector-effect="non-scaling-stroke"/>
-      </svg><span class="lbl" style="top:${Y(hi)-16}px">${hi.toFixed(1)}</span><span class="lbl" style="top:${Y(lo)+2}px">${lo.toFixed(1)}</span>
-      <span style="position:absolute;left:calc(${X(last)/3}% - 4px);top:${Y(ys.at(-1))-4}px;width:8px;height:8px;border-radius:50%;background:var(--text)"></span>`;
-    $('trendRange').textContent = `${fmtDate(new Date(t0))} – ${fmtDate(new Date(t1))}`;
-  }
 }
+
+function renderTrend(){
+  const h = getHist();
+  $('trendSection').hidden = h.length < 2;
+  if (h.length < 2) return;
+  const k = prefs.metric in METRICS ? prefs.metric : 'weight_kg';
+  $('chips').innerHTML = CHIPS.map(c => `<button class="chip ${c===k?'sel':''}" data-k="${c}">${METRICS[c].l}</button>`).join('');
+  $('chips').querySelectorAll('.chip').forEach(b => b.onclick = () => { prefs.metric = b.dataset.k; savePrefs(); renderTrend(); });
+  document.querySelectorAll('#rangeSeg button').forEach(b => b.classList.toggle('sel', +b.dataset.v === prefs.range));
+
+  // all points (oldest first) with a trailing 7-day average
+  const all = h.filter(r => r[k] != null).map(r => ({t:+new Date(r.timestamp), v:mval(k, r)})).reverse();
+  all.forEach((p, i) => { let s=0, n=0; for (let j=i; j>=0 && p.t-all[j].t < 7*DAY; j--){ s+=all[j].v; n++; } p.avg = s/n; });
+  const now = Date.now(), pts = prefs.range ? all.filter(p => now - p.t <= prefs.range*DAY) : all;
+  const unitTxt = munit(k);
+  if (pts.length < 2){
+    $('trend').innerHTML = `<div class="empty" style="padding-top:44px;text-align:center">${all.length<2?'Not enough '+METRICS[k].l.toLowerCase()+' readings yet':'Not enough readings in this period'}</div>`;
+    $('axis').innerHTML = ''; $('tsum').textContent = ''; return;
+  }
+  const H = 130, top = 10, bot = 118;
+  const vals = pts.flatMap(p => [p.v, p.avg]);
+  let lo = Math.min(...vals), hi = Math.max(...vals);
+  const pad = Math.max((hi-lo)*0.08, k==='weight_kg'?0.5:0.3); lo -= pad; hi += pad;
+  const t0 = pts[0].t, t1 = pts.at(-1).t;
+  const X = t => t1===t0 ? 150 : (t-t0)/(t1-t0)*300, Y = v => bot - (v-lo)/(hi-lo)*(bot-top);
+  const line = key => pts.map((p,i)=>`${i?'L':'M'}${X(p.t).toFixed(1)},${Y(p[key]).toFixed(1)}`).join(' ');
+  let goalLine = '';
+  const goal = me().goal;
+  if (k==='weight_kg' && goal != null){ const gv = conv(goal); if (gv >= lo && gv <= hi)
+    goalLine = `<line x1="0" x2="300" y1="${Y(gv)}" y2="${Y(gv)}" stroke="var(--ok)" stroke-dasharray="3 4" vector-effect="non-scaling-stroke"/>`; }
+  const last = pts.at(-1), dec = k==='bmr_kcal'?0:1;
+  $('trend').innerHTML = `<svg viewBox="0 0 300 ${H}" preserveAspectRatio="none">
+      <line x1="0" x2="300" y1="${top}" y2="${top}" stroke="var(--line)" vector-effect="non-scaling-stroke"/>
+      <line x1="0" x2="300" y1="${bot}" y2="${bot}" stroke="var(--line)" vector-effect="non-scaling-stroke"/>
+      ${goalLine}
+      <path d="${line('v')}" fill="none" stroke="var(--faint)" stroke-width="1" stroke-linejoin="round" vector-effect="non-scaling-stroke"/>
+      <path d="${line('avg')}" fill="none" stroke="var(--text)" stroke-width="2" stroke-linejoin="round" stroke-linecap="round" vector-effect="non-scaling-stroke"/>
+    </svg>
+    <span class="lbl" style="top:${top-15}px">${hi.toFixed(dec)}</span><span class="lbl" style="top:${bot+1}px">${lo.toFixed(dec)}</span>
+    <span class="pt" style="left:${X(last.t)/3}%;top:${Y(last.avg)}px"></span>`;
+  $('axis').innerHTML = `<span>${fmtDate(new Date(t0))}</span><span>${fmtDate(new Date(t1))}</span>`;
+  const change = last.avg - pts[0].avg, avg = pts.reduce((a,p)=>a+p.v,0)/pts.length;
+  const sgn = change > 0.05 ? '+' : change < -0.05 ? '−' : '±';
+  $('tsum').innerHTML = `Avg ${avg.toFixed(dec)}${unitTxt?' '+unitTxt:''} · ${sgn}${Math.abs(change).toFixed(dec)}${unitTxt?' '+unitTxt:''} over this period
+    <div class="legends"><span class="legend"><i></i>7-day average</span><span class="legend"><i class="f"></i>Readings</span></div>`;
+}
+document.querySelectorAll('#rangeSeg button').forEach(b => b.onclick = () => { prefs.range = +b.dataset.v; savePrefs(); renderTrend(); });
+$('more').onclick = () => { showAll = !showAll; render(); };
+
 $('csv').onclick = () => {
-  const h = store.get('history', []); if(!h.length) return;
+  const h = getHist(); if(!h.length) return;
   const cols = ['timestamp','source','weight_kg','bmi','impedance_ohm','body_fat_pct','body_water_pct','muscle_pct','bone_kg','visceral_fat','lean_mass_kg','bmr_kcal'];
   const csv = [cols.join(',')].concat(h.map(r=>cols.map(c=>r[c]??'').join(','))).join('\n');
-  const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([csv],{type:'text/csv'})); a.download='scale-measurements.csv'; a.click();
+  const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([csv],{type:'text/csv'}));
+  a.download = `scale-${(me().name||'me').toLowerCase().replace(/[^a-z0-9]+/g,'-')}.csv`; a.click();
 };
-$('wipe').onclick = () => { if (confirmWipe()) { store.set('history',[]); lastLive=null; $('compSection').hidden=true; render(); } };
-function confirmWipe(){ const b=$('wipe'); if(b.dataset.armed){ delete b.dataset.armed; b.textContent='Clear'; return true } b.dataset.armed=1; b.textContent='Tap again'; setTimeout(()=>{delete b.dataset.armed;b.textContent='Clear'},3000); return false; }
+function twoTap(btn, label, fn){
+  btn.onclick = () => {
+    if (btn.dataset.armed){ delete btn.dataset.armed; btn.textContent = label; fn(); return; }
+    btn.dataset.armed = 1; btn.textContent = 'Tap again to confirm';
+    setTimeout(() => { delete btn.dataset.armed; btn.textContent = label; }, 3000);
+  };
+}
+twoTap($('wipe'), 'Clear', () => { setHist([]); lastLive = null; render(); });
+
+// ---------- settings ----------
+function loadSettings(){
+  const u = me();
+  $('pname').value = u.name || ''; $('age').value = u.age; $('activity').value = u.activity; $('sex').value = u.sex;
+  $('unit').value = prefs.unit; $('hunit').value = prefs.hunit;
+  $('goalIn').value = u.goal != null ? conv(u.goal).toFixed(1) : ''; $('goalUnit').textContent = unit();
+  $('health').checked = prefs.health; $('clear').checked = prefs.clear; $('showall').checked = prefs.showall;
+  $('removePerson').hidden = users.length < 2;
+  syncHeight(); document.querySelectorAll('.sheet .seg').forEach(s => s.sync());
+}
+function syncHeight(){
+  const cm = +me().height, imp = prefs.hunit === 'ft';
+  $('hImp').hidden = !imp; $('hMet').hidden = imp;
+  const inches = Math.round(cm / 2.54);
+  $('hft').value = Math.floor(inches / 12); $('hin').value = inches % 12; $('hcm').value = Math.round(cm);
+}
+const updUser = patch => { Object.assign(me(), patch); saveUsers(); render(); };
+const setHeight = cm => { if (cm > 50 && cm < 260) updUser({height:+cm.toFixed(1)}); };
+['hft','hin'].forEach(id => $(id).addEventListener('change', () => setHeight(((+$('hft').value||0)*12 + (+$('hin').value||0)) * 2.54)));
+$('hcm').addEventListener('change', () => setHeight(+$('hcm').value));
+$('pname').addEventListener('input', () => updUser({name:$('pname').value.trim()}));
+$('age').addEventListener('change', () => { const a = +$('age').value; if (a >= 6 && a <= 100) updUser({age:a}); });
+$('activity').addEventListener('change', () => updUser({activity:+$('activity').value}));
+$('goalIn').addEventListener('change', () => {
+  const v = $('goalIn').value.trim(), h = getHist();
+  if (!v) return updUser({goal:null, goalStart:null});
+  updUser({goal:+unconv(+v).toFixed(2), goalStart: h[0] ? h[0].weight_kg : null});
+});
+document.querySelectorAll('.sheet .seg').forEach(seg => {
+  const key = seg.dataset.for, target = $(key);
+  seg.sync = () => seg.querySelectorAll('button').forEach(b => b.classList.toggle('sel', b.dataset.v === target.value));
+  seg.querySelectorAll('button').forEach(b => b.onclick = () => {
+    target.value = b.dataset.v; seg.sync();
+    if (key === 'sex') updUser({sex:b.dataset.v});
+    else { prefs[key] = b.dataset.v; savePrefs(); syncHeight(); $('goalUnit').textContent = unit();
+      $('goalIn').value = me().goal != null ? conv(me().goal).toFixed(1) : ''; if (lastLive) showLive(lastLive.weight_kg, true); render(); }
+  });
+});
+['health','clear','showall'].forEach(id => $(id).addEventListener('change', () => { prefs[id] = $(id).checked; savePrefs(); render(); }));
+$('raw').onchange = e => $('log').hidden = !e.target.checked;
+twoTap($('removePerson'), 'Remove this person', () => {
+  if (users.length < 2) return;
+  const id = me().id; users = users.filter(u => u.id !== id);
+  try { localStorage.removeItem('history:' + id); } catch {}
+  prefs.active = users[0].id; saveUsers(); savePrefs(); lastLive = null; loadSettings(); render();
+});
+$('openSettings').onclick = () => { loadSettings(); $('settings').showModal(); };
+$('closeSettings').onclick = () => $('settings').close();
+$('settings').addEventListener('click', e => { if (e.target === $('settings')) $('settings').close(); });
+
+// person switcher
+$('whoSel').onchange = () => {
+  const v = $('whoSel').value;
+  if (v === '__add'){
+    const u = {id:'u'+Date.now(), name:'', height:170, age:35, sex:'female', activity:0, goal:null, goalStart:null};
+    users.push(u); prefs.active = u.id; saveUsers(); savePrefs(); lastLive = null; render();
+    loadSettings(); $('settings').showModal(); setTimeout(() => $('pname').focus(), 300);
+  } else { prefs.active = v; savePrefs(); lastLive = null; render(); }
+};
+
+loadSettings();
 render();
-{ const h = store.get('history', []); if (h[0] && h[0].body_fat_pct!=null){ showMetrics(h[0]); $('compTitle').textContent='Body composition · '+fmtDate(new Date(h[0].timestamp)); } }
+if (firstRun) setTimeout(() => { loadSettings(); $('settings').showModal(); }, 300);
 
 // ---------- Bluetooth ----------
 let device = null;
@@ -345,7 +586,18 @@ function setConnected(on){
   $('dot').classList.toggle('on', on);
   $('connect').disabled = on; $('connect').textContent = on ? 'Connected' : 'Weigh in';
   $('disconnect').hidden = !on;
+  if (!on) $('batt').hidden = true;
 }
+function showBattery(pct){
+  $('batt').hidden = false; $('battPct').textContent = pct + '%';
+  $('batt').classList.toggle('low', pct <= 20);
+  $('battFill').setAttribute('width', Math.max(1, 13.5 * pct/100).toFixed(1));
+  prefs.battery = {pct, at:new Date().toISOString()}; savePrefs();
+  $('battInfo').textContent = `${pct}% · ${fmtDate(new Date())}`;
+  if (pct <= 20) status(`Scale battery low (${pct}%). Replace the 4 AAA batteries soon.`, true);
+}
+if (prefs.battery) $('battInfo').textContent = `${prefs.battery.pct}% · ${fmtDate(new Date(prefs.battery.at))}`;
+
 if (!navigator.bluetooth){
   const standalone = navigator.standalone || matchMedia('(display-mode: standalone)').matches;
   $('nobt').textContent = standalone
@@ -359,19 +611,22 @@ $('disconnect').onclick = () => device?.gatt.connected && device.gatt.disconnect
 
 $('connect').onclick = async () => {
   try {
-    saveProfile();
     const optionalServices = [SVC.classic, SVC.neu, SVC.wss, SVC.bcs, SVC.batt];
     const filters = [SVC.classic, SVC.neu, SVC.wss, SVC.bcs].map(u => ({services:[u]}))
       .concat(['Health','HEALTH','health','1byone','CF376','LEFU','iWellness','SilverOnyx','Chipsea','Scale','SCALE','scale']
       .map(namePrefix => ({namePrefix})));
     device = await navigator.bluetooth.requestDevice(
-      $('showall').checked ? {acceptAllDevices:true, optionalServices} : {filters, optionalServices});
+      prefs.showall ? {acceptAllDevices:true, optionalServices} : {filters, optionalServices});
     device.addEventListener('gattserverdisconnected', () => { status(''); setConnected(false); });
     $('connect').textContent = 'Connecting…'; $('connect').disabled = true;
     status('');
     const gatt = await device.gatt.connect();
     setConnected(true);
-    try { const b = await (await (await gatt.getPrimaryService(SVC.batt)).getCharacteristic(CH.batt)).readValue(); log(`battery ${b.getUint8(0)}%`); } catch {}
+    try {
+      const bc = await (await gatt.getPrimaryService(SVC.batt)).getCharacteristic(CH.batt);
+      showBattery((await bc.readValue()).getUint8(0));
+      try { bc.addEventListener('characteristicvaluechanged', e => showBattery(e.target.value.getUint8(0))); await bc.startNotifications(); } catch {}
+    } catch { log('no battery service'); }
     const has = async u => { try { return await gatt.getPrimaryService(u) } catch { return null } };
     let s;
     if ((s = await has(SVC.classic))) { try { await s.getCharacteristic(CH.cN); return runClassic(s); } catch {} }
@@ -469,6 +724,7 @@ async function runStandard(wss, bcs){
       clearTimeout(timer); timer=setTimeout(finish, 1500); });
     await bc.startNotifications(); } catch(e){ log('body comp unavailable: '+e.message); } }
 }
+
 </script>
 </body>
 </html>
