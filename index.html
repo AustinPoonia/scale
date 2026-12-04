@@ -171,8 +171,9 @@ pre{font:11px/1.5 ui-monospace,Menlo,monospace;color:var(--muted);background:var
     <div class="field">Sex<span class="seg" data-for="sex"><button data-v="male">Male</button><button data-v="female">Female</button></span></div>
     <label class="field">Activity
       <select id="activity"><option value="0">Low</option><option value="1">Moderate</option><option value="2">High</option></select></label>
-    <div class="field">Units<span class="seg" data-for="unit"><button data-v="lb">Imperial</button><button data-v="kg">Metric</button></span></div>
-    <input type="hidden" id="sex" value="male"><input type="hidden" id="unit" value="lb">
+    <div class="field">Weight units<span class="seg" data-for="unit"><button data-v="lb">lb</button><button data-v="kg">kg</button></span></div>
+    <div class="field">Height units<span class="seg" data-for="hunit"><button data-v="ft">ft / in</button><button data-v="cm">cm</button></span></div>
+    <input type="hidden" id="sex" value="male"><input type="hidden" id="unit" value="lb"><input type="hidden" id="hunit" value="ft">
     <p class="hint">Body composition is estimated from your profile and the scale's bio-impedance reading.</p>
 
     <div class="group-title">Device</div>
@@ -192,7 +193,7 @@ const KG_LB = 0.45359237;
 const store = { get(k,d){try{return JSON.parse(localStorage.getItem(k))??d}catch{return d}}, set(k,v){try{localStorage.setItem(k,JSON.stringify(v))}catch{}} };
 
 // ---------- profile / settings ----------
-const PF = ['height','age','sex','activity','unit'];
+const PF = ['height','age','sex','activity','unit','hunit'];
 const prof = store.get('profile', null);
 if (prof) PF.forEach(k => { if (prof[k] != null) $(k).value = prof[k]; });
 if (prof && !prof.imperial){ $('unit').value = 'lb'; }          // one-time switch to imperial
@@ -205,7 +206,7 @@ document.querySelectorAll('.seg').forEach(seg => {
 });
 // height: stored in cm, entered as ft/in (imperial) or cm (metric)
 function syncHeight(){
-  const cm = +$('height').value, imp = $('unit').value === 'lb';
+  const cm = +$('height').value, imp = $('hunit').value === 'ft';
   $('hImp').hidden = !imp; $('hMet').hidden = imp;
   const inches = Math.round(cm / 2.54);
   $('hft').value = Math.floor(inches / 12); $('hin').value = inches % 12; $('hcm').value = Math.round(cm);
