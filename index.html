@@ -306,6 +306,7 @@ pre{font:11px/1.5 ui-monospace,Menlo,monospace;color:var(--muted);background:var
       <p class="hint">The first run asks for permission to write to Health. Readings synced from the scale's memory aren't sent automatically — use “Send to Health” for those.</p>
     </details>
 
+    <button class="danger" id="rmHealth" style="margin-top:6px">Remove readings imported from Health</button>
     <a class="addsc" href="Import-Scale.shortcut">Add “Import-Scale” shortcut</a>
     <p class="hint">Run “Import-Scale” from the Shortcuts app to copy your past weight history from Apple Health into this page. Readings already here are skipped.</p>
 
@@ -705,11 +706,23 @@ function handleImport(){
   let raw = location.hash.slice(8);
   try { raw = decodeURIComponent(raw); } catch {}
   history.replaceState(null, '', location.pathname + location.search);
+  let typed = false, unitSeen = null;
   const rows = raw.split(/[;\n]/).map(s => s.trim()).filter(Boolean).map(s => {
-    const [d, v] = s.split('|'); const t = new Date(d.trim()), n = parseFloat(String(v).replace(',', '.'));
-    return (!isNaN(t) && n > 0) ? {t, n} : null; }).filter(Boolean);
-  if (!rows.length) return;
-  let impUnit = unit();
+    const f = s.split('|').map(x => x.trim());
+    let typ = null, d, v, u = null;
+    if (f.length >= 3){ [typ, d, v, u] = f; typed = true; } else [d, v] = f;
+    if (typ && !/weight|body ?mass|gewicht|poids|peso/i.test(typ) || /index|lean|fat/i.test(typ||'')) return null;
+    const t = new Date(d), n = parseFloat(String(v).replace(',', '.'));
+    if (isNaN(t) || !(n > 0)) return null;
+    if (u && /kg/i.test(u)) unitSeen = 'kg'; else if (u && /lb|pound/i.test(u)) unitSeen = 'lb';
+    return {t, n}; }).filter(Boolean);
+  // older shortcut versions send no type, so drop values that can't be a body weight
+  const plausible = rows.filter(r => r.n >= 20 && r.n <= 700);
+  const med = plausible.map(r => r.n).sort((a,b)=>a-b)[Math.floor(plausible.length/2)];
+  const clean = typed ? plausible : plausible.filter(r => Math.abs(r.n - med) <= med*0.25);
+  rows.length = 0; rows.push(...clean);
+  if (!rows.length){ status('No weight readings were found in what the shortcut sent.', true); return; }
+  let impUnit = unitSeen || unit();
   const seg = $('impUnit'), syncSeg = () => seg.querySelectorAll('button').forEach(b => b.classList.toggle('sel', b.dataset.v === impUnit));
   const plan = () => {
     const h = getHist(), toKg = n => impUnit === 'lb' ? n*KG_LB : n;
@@ -729,6 +742,12 @@ function handleImport(){
   };
   $('importDlg').showModal();
 }
+
+twoTap($('rmHealth'), 'Remove readings imported from Health', () => {
+  const h = getHist(), keep = h.filter(r => r.source !== 'health'); const n = h.length - keep.length;
+  setHist(keep); lastLive = null; render(); $('settings').close();
+  status(`Removed ${n} imported reading${n===1?'':'s'} from ${me().name || 'this person'}.`);
+});
 
 // ---------- share card ----------
 $('shareBtn').onclick = async () => {
