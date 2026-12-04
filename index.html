@@ -111,6 +111,10 @@ dialog::backdrop{background:rgba(0,0,0,.35);backdrop-filter:blur(2px)}
   box-shadow:0 1px 3px rgba(0,0,0,.2);transition:transform .2s}
 .switch input:checked+i{background:var(--ok)}
 .switch input:checked+i:after{transform:translateX(18px)}
+.hgt{display:flex;align-items:baseline;gap:4px}
+.field .hgt input{width:44px}
+.field .hgt small{font-size:13px;color:var(--muted);margin-right:6px}
+.field .hgt small:last-child{margin-right:0}
 .hint{font-size:12px;color:var(--faint);margin-top:8px}
 pre{font:11px/1.5 ui-monospace,Menlo,monospace;color:var(--muted);background:var(--bg);border-radius:10px;padding:10px;
   max-height:180px;overflow:auto;white-space:pre-wrap;margin:10px 0 0}
@@ -160,13 +164,15 @@ pre{font:11px/1.5 ui-monospace,Menlo,monospace;color:var(--muted);background:var
     <div class="sheet-head"><h3>Settings</h3><button class="done" id="closeSettings">Done</button></div>
 
     <div class="group-title">Profile</div>
-    <label class="field">Height (cm)<input id="height" type="number" inputmode="decimal" value="170"></label>
+    <div class="field" id="hImp">Height<span class="hgt"><input id="hft" type="number" inputmode="numeric" min="3" max="7"><small>ft</small><input id="hin" type="number" inputmode="numeric" min="0" max="11"><small>in</small></span></div>
+    <label class="field" id="hMet" hidden>Height<span class="hgt"><input id="hcm" type="number" inputmode="decimal"><small>cm</small></span></label>
+    <input type="hidden" id="height" value="175.3">
     <label class="field">Age<input id="age" type="number" inputmode="numeric" value="35"></label>
     <div class="field">Sex<span class="seg" data-for="sex"><button data-v="male">Male</button><button data-v="female">Female</button></span></div>
     <label class="field">Activity
       <select id="activity"><option value="0">Low</option><option value="1">Moderate</option><option value="2">High</option></select></label>
-    <div class="field">Units<span class="seg" data-for="unit"><button data-v="kg">kg</button><button data-v="lb">lb</button></span></div>
-    <input type="hidden" id="sex" value="male"><input type="hidden" id="unit" value="kg">
+    <div class="field">Units<span class="seg" data-for="unit"><button data-v="lb">Imperial</button><button data-v="kg">Metric</button></span></div>
+    <input type="hidden" id="sex" value="male"><input type="hidden" id="unit" value="lb">
     <p class="hint">Body composition is estimated from your profile and the scale's bio-impedance reading.</p>
 
     <div class="group-title">Device</div>
@@ -189,14 +195,26 @@ const store = { get(k,d){try{return JSON.parse(localStorage.getItem(k))??d}catch
 const PF = ['height','age','sex','activity','unit'];
 const prof = store.get('profile', null);
 if (prof) PF.forEach(k => { if (prof[k] != null) $(k).value = prof[k]; });
+if (prof && !prof.imperial){ $('unit').value = 'lb'; }          // one-time switch to imperial
 PF.forEach(k => $(k).addEventListener('change', saveProfile));
 document.querySelectorAll('.seg').forEach(seg => {
   const target = $(seg.dataset.for);
   const sync = () => seg.querySelectorAll('button').forEach(b => b.classList.toggle('sel', b.dataset.v === target.value));
-  seg.querySelectorAll('button').forEach(b => b.onclick = () => { target.value = b.dataset.v; sync(); saveProfile(); });
+  seg.querySelectorAll('button').forEach(b => b.onclick = () => { target.value = b.dataset.v; sync(); syncHeight(); saveProfile(); });
   sync();
 });
-function saveProfile(){ const p={}; PF.forEach(k=>p[k]=$(k).value); store.set('profile',p); render(); if (lastLive) showMetrics(lastLive); }
+// height: stored in cm, entered as ft/in (imperial) or cm (metric)
+function syncHeight(){
+  const cm = +$('height').value, imp = $('unit').value === 'lb';
+  $('hImp').hidden = !imp; $('hMet').hidden = imp;
+  const inches = Math.round(cm / 2.54);
+  $('hft').value = Math.floor(inches / 12); $('hin').value = inches % 12; $('hcm').value = Math.round(cm);
+}
+const setHeight = cm => { if (cm > 50 && cm < 260){ $('height').value = cm.toFixed(1); saveProfile(); } };
+['hft','hin'].forEach(id => $(id).addEventListener('change', () => setHeight(((+$('hft').value||0)*12 + (+$('hin').value||0)) * 2.54)));
+$('hcm').addEventListener('change', () => setHeight(+$('hcm').value));
+syncHeight();
+function saveProfile(){ const p={imperial:true}; PF.forEach(k=>p[k]=$(k).value); store.set('profile',p); render(); if (lastLive) showMetrics(lastLive); }
 function profile(){ return {h:+$('height').value, age:+$('age').value, male:$('sex').value==='male'?1:0, act:+$('activity').value, unit:$('unit').value}; }
 $('openSettings').onclick = () => $('settings').showModal();
 $('closeSettings').onclick = () => $('settings').close();
