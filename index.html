@@ -111,6 +111,35 @@ h2{font-size:13px;font-weight:500;color:var(--muted);margin:0;letter-spacing:.01
 .empty{font-size:14px;color:var(--faint);padding:14px 0}
 #more{margin-top:12px;font-size:13px;color:var(--muted)}
 
+/* weekly */
+.stats{display:grid;grid-template-columns:1fr 1fr;column-gap:24px}
+.stat{padding:12px 0;border-bottom:1px solid var(--line)}
+.stat span{display:block;font-size:13px;color:var(--muted)}
+.stat b{font-size:18px;font-weight:500}
+.stat small{font-size:12px;color:var(--muted);margin-left:6px;font-weight:400}
+.stat small.down{color:var(--down)}
+/* breakdown */
+.stack{display:flex;height:10px;border-radius:5px;overflow:hidden;gap:2px;margin:6px 0 10px}
+.stack i{display:block;height:100%}
+.keys{display:grid;grid-template-columns:1fr 1fr;gap:4px 24px;font-size:13px;color:var(--muted);margin-bottom:8px}
+.keys span{display:flex;align-items:center;gap:8px}
+.keys span b{margin-left:auto;font-weight:500;color:var(--text)}
+.keys i{width:8px;height:8px;border-radius:2px;flex:none}
+.c1{background:var(--text)} .c2{background:color-mix(in srgb,var(--text) 55%,var(--bg))} .c3{background:color-mix(in srgb,var(--text) 30%,var(--bg))} .c4{background:var(--line)}
+/* suggestion banner */
+.banner{display:flex;align-items:center;justify-content:space-between;gap:12px;margin:0 0 14px;padding:12px 14px;border:1px solid var(--line);border-radius:12px;font-size:14px}
+.banner button{font-weight:600;font-size:14px}
+.hist-row{width:100%;text-align:left}
+.hist-row .d small .tag{color:var(--muted)}
+.share{font-size:13px;color:var(--muted);margin-top:14px}
+/* reading sheet */
+.tags{display:flex;flex-wrap:wrap;gap:6px;margin-top:10px}
+textarea{font:inherit;font-size:15px;color:var(--text);background:var(--bg);border:0;border-radius:10px;width:100%;min-height:70px;padding:10px;margin-top:10px;resize:vertical;outline:none}
+.rgrid{display:grid;grid-template-columns:1fr 1fr 1fr;gap:10px;margin-top:6px}
+.rgrid div{font-size:12px;color:var(--muted)} .rgrid b{display:block;font-size:16px;font-weight:500;color:var(--text)}
+.btnrow{display:flex;gap:10px;margin-top:16px}
+.btnrow button{flex:1;height:46px;border-radius:12px;font-weight:600;font-size:15px}
+.btnrow .ok{background:var(--btn);color:var(--btn-text)} .btnrow .no{border:1px solid var(--line)}
 /* settings sheet */
 dialog{border:0;padding:0;background:var(--surface);color:var(--text);width:min(560px,100%);max-width:100%;
   max-height:92vh;margin:auto auto 0;border-radius:20px 20px 0 0;box-shadow:0 -10px 40px rgba(0,0,0,.12)}
@@ -184,9 +213,17 @@ pre{font:11px/1.5 ui-monospace,Menlo,monospace;color:var(--muted);background:var
   <button class="primary" id="connect">Weigh in</button>
   <button class="secondary" id="disconnect" hidden>Disconnect</button>
 
+  <div class="banner" id="suggest" hidden><span id="suggestText"></span><button id="suggestBtn">Move</button></div>
+
+  <section id="weekSection" hidden>
+    <div class="section-head"><h2>This week</h2></div>
+    <div class="stats" id="stats"></div>
+  </section>
+
   <section id="compSection" hidden>
     <div class="section-head"><h2 id="compTitle">Body composition</h2>
       <div class="links"><button id="sendHealth" hidden>Send to Health</button></div></div>
+    <div id="breakdown"></div>
     <div class="metrics" id="metrics"></div>
   </section>
 
@@ -197,6 +234,7 @@ pre{font:11px/1.5 ui-monospace,Menlo,monospace;color:var(--muted);background:var
     <div class="trend" id="trend"></div>
     <div class="axis" id="axis"></div>
     <div class="tsum" id="tsum"></div>
+    <button class="share" id="shareBtn">Share progress</button>
   </section>
 
   <section>
@@ -208,6 +246,27 @@ pre{font:11px/1.5 ui-monospace,Menlo,monospace;color:var(--muted);background:var
     <button id="more" hidden>Show all</button>
   </section>
 </main>
+
+<dialog id="reading">
+  <div class="sheet">
+    <div class="sheet-head"><h3 id="rTitle">Reading</h3><button class="done" id="rDone">Done</button></div>
+    <div class="rgrid" id="rGrid"></div>
+    <div class="group-title">Tags</div>
+    <div class="tags" id="rTags"></div>
+    <textarea id="rNote" placeholder="Add a note"></textarea>
+    <label class="field">Belongs to<select id="rOwner"></select></label>
+    <button class="danger" id="rDelete">Delete reading</button>
+  </div>
+</dialog>
+
+<dialog id="importDlg">
+  <div class="sheet">
+    <div class="sheet-head"><h3>Import from Apple Health</h3></div>
+    <p id="impText" style="font-size:15px;margin:4px 0 0"></p>
+    <div class="field">Values are in<span class="seg" id="impUnit"><button data-v="lb">lb</button><button data-v="kg">kg</button></span></div>
+    <div class="btnrow"><button class="no" id="impCancel">Cancel</button><button class="ok" id="impOk">Import</button></div>
+  </div>
+</dialog>
 
 <dialog id="settings">
   <div class="sheet">
@@ -231,13 +290,13 @@ pre{font:11px/1.5 ui-monospace,Menlo,monospace;color:var(--muted);background:var
     <div class="field">Height<span class="seg" data-for="hunit"><button data-v="ft">ft / in</button><button data-v="cm">cm</button></span></div>
 
     <div class="group-title">Apple Health</div>
-    <label class="field">Send each weigh-in to Health<span class="switch"><input type="checkbox" id="health"><i></i></span></label>
-    <a class="addsc" href="Log-Scale.shortcut">Add “Log Scale” shortcut</a>
+    <label class="field"><span>Send <span id="healthWho">my</span> weigh-ins to Health</span><span class="switch"><input type="checkbox" id="health"><i></i></span></label>
+    <a class="addsc" href="Log-Scale.shortcut">Add “Log-Scale” shortcut</a>
     <p class="hint">Tap, choose Download, then open the file to add it in Shortcuts. Turn on the switch above once it's added.</p>
     <details>
       <summary>Or build it yourself</summary>
       <ol>
-        <li>Open the <b>Shortcuts</b> app, tap <b>+</b>, and name the shortcut <code>Log Scale</code>.</li>
+        <li>Open the <b>Shortcuts</b> app, tap <b>+</b>, and name the shortcut <code>Log-Scale</code>.</li>
         <li>Add <b>Get Dictionary from Input</b> (input: Shortcut Input).</li>
         <li>Add <b>Get Dictionary Value</b> for key <code>weight_lb</code>, then <b>Log Health Sample</b> → Type <b>Weight</b>, Value = Dictionary Value, Unit <b>lb</b>.</li>
         <li>Add <b>Get Dictionary Value</b> for key <code>body_fat_pct</code>, then <b>If</b> Dictionary Value <b>has any value</b> → <b>Log Health Sample</b> → Type <b>Body Fat Percentage</b>, Value = Dictionary Value.</li>
@@ -246,6 +305,9 @@ pre{font:11px/1.5 ui-monospace,Menlo,monospace;color:var(--muted);background:var
       </ol>
       <p class="hint">The first run asks for permission to write to Health. Readings synced from the scale's memory aren't sent automatically — use “Send to Health” for those.</p>
     </details>
+
+    <a class="addsc" href="Import-Scale.shortcut">Add “Import-Scale” shortcut</a>
+    <p class="hint">Run “Import-Scale” from the Shortcuts app to copy your past weight history from Apple Health into this page. Readings already here are skipped.</p>
 
     <div class="group-title">Device</div>
     <label class="field">Erase scale memory after sync<span class="switch"><input type="checkbox" id="clear"><i></i></span></label>
@@ -278,19 +340,22 @@ prefs = Object.assign({unit:'lb', hunit:'ft', active:users[0].id, health:false, 
 const me = () => users.find(u => u.id === prefs.active) || users[0];
 const saveUsers = () => store.set('users', users);
 const savePrefs = () => store.set('prefs', prefs);
-const getHist = () => store.get('history:' + me().id, []);
-const setHist = h => store.set('history:' + me().id, h);
+const histOf = id => store.get('history:' + id, []);
+const setHistOf = (id, h) => { h.sort((a,b)=>a.timestamp<b.timestamp?1:-1); store.set('history:' + id, h); };
+const getHist = () => histOf(me().id);
+const setHist = h => setHistOf(me().id, h);
+if (prefs.health && users[0].health == null){ users[0].health = true; store.set('users', users); }
 
 // ---------- units ----------
 const unit = () => prefs.unit;
 const conv = kg => unit()==='lb' ? kg/KG_LB : kg;
 const unconv = v => unit()==='lb' ? v*KG_LB : v;
 const fmtMass = kg => `${conv(kg).toFixed(1)}<small>${unit()}</small>`;
-function profile(){ const u = me(); return {h:+u.height, age:+u.age, male:u.sex==='male'?1:0, act:+u.activity, unit:unit()}; }
+function profile(u = me()){ return {h:+u.height, age:+u.age, male:u.sex==='male'?1:0, act:+u.activity, unit:unit()}; }
 
 // ---------- body composition (OneByone / iWellness formulas) ----------
-function bodyComp(w, z){
-  const {h, age, male, act} = profile(); const coeff=[1,1.0427,1.0958][act];
+function bodyComp(w, z, who){
+  const {h, age, male, act} = profile(who); const coeff=[1,1.0427,1.0958][act];
   const m = {weight_kg:+w.toFixed(2), bmi:+(w/((h/100)**2)).toFixed(1)};
   if (!(z>0)) return m;
   let c = z>=1200?8.16: z>=200?0.0068*z: z>=50?1.36:0;
@@ -340,6 +405,7 @@ const mval = (k, r) => r[k] == null ? null : METRICS[k].mass ? conv(r[k]) : +r[k
 const munit = k => METRICS[k].mass ? unit() : METRICS[k].u;
 const status = (s, warn) => { $('status').textContent = s; $('status').className = warn ? 'warn' : ''; };
 const log = s => { const l=$('log'); l.textContent += s+'\n'; l.scrollTop=1e9; };
+const esc = s => String(s).replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
 const hex = dv => [...new Uint8Array(dv.buffer||dv)].map(x=>x.toString(16).padStart(2,'0').toUpperCase()).join(' ');
 const fmtDate = d => d.toLocaleDateString(undefined,{month:'short',day:'numeric'});
 const fmtDay = d => {
@@ -355,16 +421,59 @@ function showLive(kg, done){
   el.innerHTML = `${conv(kg).toFixed(1)}<span class="u">${unit()}</span>`;
 }
 
+// which person does a weight most likely belong to?
+function bestUser(kg){
+  const cur = me(); let best = null, bestD = Infinity, curD = Infinity;
+  for (const u of users){
+    const h = histOf(u.id); if (!h.length) continue;
+    const d = Math.abs(h[0].weight_kg - kg);
+    if (u.id === cur.id) curD = d;
+    if (d < bestD){ bestD = d; best = u; }
+  }
+  if (!best || best.id === cur.id || bestD > 3) return cur;
+  return (curD === Infinity || curD > bestD + 1.5) ? best : cur;
+}
+function addTo(u, r){
+  const h = histOf(u.id);
+  if (h.some(x => x.timestamp === r.timestamp && Math.abs(x.weight_kg - r.weight_kg) < 0.01)) return false;
+  h.push(r); setHistOf(u.id, h); return true;
+}
+let syncedTo = {};
 function record(m, source, when){
+  let u = me();
+  if (source === 'history'){
+    const b = bestUser(m.weight_kg);
+    if (b.id !== u.id){ u = b; m = bodyComp(m.weight_kg, m.impedance_ohm || 0, u); }
+    syncedTo[u.name || 'Unnamed'] = (syncedTo[u.name || 'Unnamed'] || 0) + 1;
+  }
   const r = Object.assign({timestamp:(when||new Date()).toISOString(), source}, m);
-  const h = getHist();
-  if (!h.some(x=>x.timestamp===r.timestamp && x.weight_kg===r.weight_kg)) h.push(r);
-  h.sort((a,b)=>a.timestamp<b.timestamp?1:-1); setHist(h);
+  const b = source==='live' ? bestUser(r.weight_kg) : null;   // decide before this reading changes anyone's "latest"
+  addTo(u, r);
   if (source==='live'){
     lastLive = r; showLive(m.weight_kg,true);
-    if (prefs.health) setTimeout(() => sendToHealth(r), 1500);
+    if (b.id !== me().id) suggestMove(r, b);
+    else if (me().health) setTimeout(() => sendToHealth(r), 1500);
   }
   render();
+}
+function suggestMove(r, b){
+  $('suggestText').textContent = `This looks like ${b.name || 'someone else'}.`;
+  $('suggestBtn').textContent = `Move to ${b.name || 'them'}`;
+  $('suggest').hidden = false;
+  $('suggestBtn').onclick = () => {
+    const moved = moveReading(r.timestamp, me().id, b.id);
+    prefs.active = b.id; savePrefs(); lastLive = moved; $('suggest').hidden = true; render();
+    if (moved) showLive(moved.weight_kg, true);
+    if (moved && b.health) setTimeout(() => sendToHealth(moved), 800);
+  };
+}
+function moveReading(ts, fromId, toId){
+  const from = histOf(fromId), i = from.findIndex(x => x.timestamp === ts); if (i < 0) return null;
+  const [r] = from.splice(i, 1); setHistOf(fromId, from);
+  const to = users.find(u => u.id === toId);
+  const keep = {timestamp:r.timestamp, source:r.source, tags:r.tags, note:r.note};
+  const nr = Object.assign(keep, bodyComp(r.weight_kg, r.impedance_ohm || 0, to));
+  addTo(to, nr); return nr;
 }
 
 // ---------- Apple Health via Shortcuts ----------
@@ -372,7 +481,7 @@ function sendToHealth(r){
   const p = {date:r.timestamp, weight_lb:+(r.weight_kg/KG_LB).toFixed(1), weight_kg:+r.weight_kg.toFixed(2), bmi:r.bmi};
   if (r.body_fat_pct != null) Object.assign(p, {body_fat_pct:r.body_fat_pct,
     lean_mass_lb:+(r.lean_mass_kg/KG_LB).toFixed(1), lean_mass_kg:r.lean_mass_kg});
-  location.href = 'shortcuts://run-shortcut?name=' + encodeURIComponent('Log Scale') + '&input=text&text=' + encodeURIComponent(JSON.stringify(p));
+  location.href = 'shortcuts://run-shortcut?name=' + encodeURIComponent('Log-Scale') + '&input=text&text=' + encodeURIComponent(JSON.stringify(p));
 }
 $('sendHealth').onclick = () => { const r = lastLive || getHist()[0]; if (r) sendToHealth(r); };
 
@@ -442,16 +551,19 @@ function render(){
       prefs.metric = b.dataset.k; savePrefs(); renderTrend(); $('trendSection').scrollIntoView({behavior:'smooth', block:'start'});
     });
   }
-  $('sendHealth').hidden = !(prefs.health && comp);
+  $('sendHealth').hidden = !(me().health && comp);
 
   renderTrend();
 
   // history
   const list = showAll ? h : h.slice(0, 7);
   $('hist').innerHTML = h.length ? list.map(r=>{ const d=new Date(r.timestamp);
-    return `<div class="hist-row"><div class="d">${fmtDay(d)}<small>${d.toLocaleTimeString(undefined,{hour:'numeric',minute:'2-digit'})}</small></div>
-      <div class="w">${conv(r.weight_kg).toFixed(1)} ${unit()}<small>${r.body_fat_pct!=null?r.body_fat_pct+'% fat':'&nbsp;'}</small></div></div>`; }).join('')
+    const extra = [...(r.tags||[]), r.note ? '✎' : ''].filter(Boolean).join(' · ');
+    return `<button class="hist-row" data-ts="${r.timestamp}"><div class="d">${fmtDay(d)}<small>${d.toLocaleTimeString(undefined,{hour:'numeric',minute:'2-digit'})}${r.source==='health'?' · Health':''}${extra?` · <span class="tag">${esc(extra)}</span>`:''}</small></div>
+      <div class="w">${conv(r.weight_kg).toFixed(1)} ${unit()}<small>${r.body_fat_pct!=null?r.body_fat_pct+'% fat':'&nbsp;'}</small></div></button>`; }).join('')
     : '<div class="empty">No measurements yet.</div>';
+  $('hist').querySelectorAll('.hist-row').forEach(b => b.onclick = () => openReading(b.dataset.ts));
+  renderWeek(h); renderBreakdown(comp);
   $('more').hidden = h.length <= 7; $('more').textContent = showAll ? 'Show less' : `Show all ${h.length}`;
 }
 
@@ -519,15 +631,158 @@ function twoTap(btn, label, fn){
 }
 twoTap($('wipe'), 'Clear', () => { setHist([]); lastLive = null; render(); });
 
+// ---------- weekly summary ----------
+function renderWeek(h){
+  const now = Date.now(), age = r => (now - new Date(r.timestamp)) / DAY;
+  const wk = h.filter(r => age(r) < 7), prev = h.filter(r => age(r) >= 7 && age(r) < 14);
+  $('weekSection').hidden = !wk.length;
+  if (!wk.length) return;
+  const avg = (a, k) => { const v = a.filter(r => r[k] != null).map(r => mval(k, r)); return v.length ? v.reduce((x,y)=>x+y)/v.length : null; };
+  const diff = (k, dec=1) => { const a = avg(wk,k), b = avg(prev,k); if (a==null || b==null) return '';
+    const d = a - b, s = d > 0.05 ? '+' : d < -0.05 ? '−' : '±';
+    const good = k==='muscle_pct' ? d > 0.05 : d < -0.05;
+    return `<small class="${good?'down':''}">${s}${Math.abs(d).toFixed(dec)} vs last wk</small>`; };
+  // streaks over calendar days
+  const days = new Set(h.map(r => { const d = new Date(r.timestamp); d.setHours(0,0,0,0); return +d; }));
+  const today = new Date(); today.setHours(0,0,0,0);
+  let cur = 0, s = +today; if (!days.has(s)) s -= DAY;
+  while (days.has(s)){ cur++; s -= DAY; }
+  let best = 0, run = 0, prevDay = null;
+  [...days].sort((a,b)=>a-b).forEach(d => { run = (prevDay != null && Math.round((d - prevDay)/DAY) === 1) ? run + 1 : 1; best = Math.max(best, run); prevDay = d; });
+  const wkDays = new Set(wk.map(r => new Date(r.timestamp).toDateString())).size;
+  const fa = avg(wk,'body_fat_pct'), ma = avg(wk,'muscle_pct');
+  $('stats').innerHTML = `
+    <div class="stat"><span>Avg weight</span><b>${avg(wk,'weight_kg').toFixed(1)}<small style="margin-left:2px">${unit()}</small></b> ${diff('weight_kg')}</div>
+    <div class="stat"><span>Avg body fat</span><b>${fa!=null?fa.toFixed(1)+'%':'–'}</b> ${diff('body_fat_pct')}</div>
+    <div class="stat"><span>Avg muscle</span><b>${ma!=null?ma.toFixed(1)+'%':'–'}</b> ${diff('muscle_pct')}</div>
+    <div class="stat"><span>Weigh-ins</span><b>${wkDays}/7 days</b><small>streak ${cur} · best ${best}</small></div>`;
+}
+
+// ---------- body composition breakdown ----------
+function renderBreakdown(c){
+  if (!c || c.body_fat_pct == null){ $('breakdown').innerHTML = ''; return; }
+  const w = c.weight_kg, fat = w*c.body_fat_pct/100, mus = w*c.muscle_pct/100, bone = c.bone_kg;
+  const other = Math.max(0, w - fat - mus - bone);
+  const parts = [['Fat',fat,'c1'],['Muscle',mus,'c2'],['Bone',bone,'c3'],['Other',other,'c4']];
+  $('breakdown').innerHTML = `<div class="stack">${parts.map(([,v,c]) => `<i class="${c}" style="flex:${v.toFixed(2)}"></i>`).join('')}</div>
+    <div class="keys">${parts.map(([l,v,c]) => `<span><i class="${c}"></i>${l}<b>${conv(v).toFixed(1)} ${unit()}</b></span>`).join('')}</div>
+    <p class="hint" style="margin:0 0 4px">“Other” is organs, skin, blood and water outside muscle.</p>`;
+}
+
+// ---------- reading detail: tags, note, owner, delete ----------
+const TAGS = ['Morning','Evening','After workout','After meal','Sick','Travel','Clothes on'];
+let openTs = null;
+function findReading(ts){ const h = getHist(); return {h, i:h.findIndex(x => x.timestamp === ts)}; }
+function openReading(ts){
+  const {h, i} = findReading(ts); if (i < 0) return; const r = h[i]; openTs = ts;
+  const d = new Date(ts);
+  $('rTitle').textContent = `${fmtDay(d)}, ${d.toLocaleTimeString(undefined,{hour:'numeric',minute:'2-digit'})}`;
+  const cell = (l, v) => v == null ? '' : `<div>${l}<b>${v}</b></div>`;
+  $('rGrid').innerHTML = cell('Weight', `${conv(r.weight_kg).toFixed(1)} ${unit()}`) + cell('Body fat', r.body_fat_pct!=null ? r.body_fat_pct+'%' : null)
+    + cell('Muscle', r.muscle_pct!=null ? r.muscle_pct+'%' : null) + cell('Water', r.body_water_pct!=null ? r.body_water_pct+'%' : null)
+    + cell('BMI', r.bmi) + cell('Source', r.source==='live'?'Weigh-in':r.source==='history'?'Scale memory':r.source==='health'?'Apple Health':r.source);
+  const tags = new Set(r.tags || []);
+  const drawTags = () => { $('rTags').innerHTML = TAGS.map(tg => `<button class="chip ${tags.has(tg)?'sel':''}">${tg}</button>`).join('');
+    $('rTags').querySelectorAll('.chip').forEach(b => b.onclick = () => { tags.has(b.textContent) ? tags.delete(b.textContent) : tags.add(b.textContent); drawTags(); saveReading({tags:[...tags]}); }); };
+  drawTags();
+  $('rNote').value = r.note || '';
+  $('rOwner').innerHTML = users.map(u => `<option value="${u.id}" ${u.id===me().id?'selected':''}>${esc(u.name||'Unnamed')}</option>`).join('');
+  $('rOwner').closest('.field').hidden = users.length < 2;
+  $('reading').showModal();
+}
+function saveReading(patch){ const {h, i} = findReading(openTs); if (i < 0) return; Object.assign(h[i], patch); setHist(h); render(); }
+$('rNote').addEventListener('input', () => saveReading({note:$('rNote').value.trim()}));
+$('rOwner').onchange = () => { const to = $('rOwner').value; if (to === me().id) return;
+  moveReading(openTs, me().id, to); if (lastLive && lastLive.timestamp === openTs) lastLive = null; $('reading').close(); render(); };
+twoTap($('rDelete'), 'Delete reading', () => { const {h, i} = findReading(openTs); if (i < 0) return;
+  h.splice(i, 1); setHist(h); if (lastLive && lastLive.timestamp === openTs) lastLive = null; $('reading').close(); render(); });
+$('rDone').onclick = () => $('reading').close();
+$('reading').addEventListener('click', e => { if (e.target === $('reading')) $('reading').close(); });
+
+// ---------- import from Apple Health (via the Import-Scale shortcut) ----------
+function handleImport(){
+  if (!location.hash.startsWith('#import=')) return;
+  let raw = location.hash.slice(8);
+  try { raw = decodeURIComponent(raw); } catch {}
+  history.replaceState(null, '', location.pathname + location.search);
+  const rows = raw.split(/[;\n]/).map(s => s.trim()).filter(Boolean).map(s => {
+    const [d, v] = s.split('|'); const t = new Date(d.trim()), n = parseFloat(String(v).replace(',', '.'));
+    return (!isNaN(t) && n > 0) ? {t, n} : null; }).filter(Boolean);
+  if (!rows.length) return;
+  let impUnit = unit();
+  const seg = $('impUnit'), syncSeg = () => seg.querySelectorAll('button').forEach(b => b.classList.toggle('sel', b.dataset.v === impUnit));
+  const plan = () => {
+    const h = getHist(), toKg = n => impUnit === 'lb' ? n*KG_LB : n;
+    const fresh = rows.filter(r => !h.some(x => Math.abs(new Date(x.timestamp) - r.t) < 20*60e3 && Math.abs(x.weight_kg - toKg(r.n)) < 0.5));
+    const last = rows.reduce((a,b) => a.t > b.t ? a : b);
+    $('impText').textContent = `Found ${rows.length} weight${rows.length>1?'s':''} in Apple Health (latest ${last.n} ${impUnit} on ${fmtDate(last.t)}). `
+      + `${fresh.length} will be added to ${me().name || 'this person'}` + (rows.length - fresh.length ? `; ${rows.length - fresh.length} already here will be skipped.` : '.');
+    return {fresh, toKg};
+  };
+  seg.querySelectorAll('button').forEach(b => b.onclick = () => { impUnit = b.dataset.v; syncSeg(); plan(); });
+  syncSeg(); plan();
+  $('impCancel').onclick = () => $('importDlg').close();
+  $('impOk').onclick = () => {
+    const {fresh, toKg} = plan(), h = getHist();
+    fresh.forEach(r => h.push(Object.assign({timestamp:r.t.toISOString(), source:'health'}, bodyComp(toKg(r.n), 0))));
+    setHist(h); $('importDlg').close(); render(); status(`Imported ${fresh.length} reading${fresh.length===1?'':'s'} from Apple Health.`);
+  };
+  $('importDlg').showModal();
+}
+
+// ---------- share card ----------
+$('shareBtn').onclick = async () => {
+  const h = getHist().slice().reverse(); if (h.length < 2) return;
+  const now = Date.now(), pts = prefs.range ? h.filter(r => now - new Date(r.timestamp) <= prefs.range*DAY) : h;
+  const P = pts.length >= 2 ? pts : h;
+  const W = 1080, H = 1350, c = document.createElement('canvas'); c.width = W; c.height = H;
+  const g = c.getContext('2d'), dark = matchMedia('(prefers-color-scheme: dark)').matches;
+  const fg = dark ? '#f5f5f5' : '#0a0a0a', mu = dark ? '#8a8a8a' : '#737373', ln = dark ? '#2a2a2a' : '#e5e5e5', ok = dark ? '#22c55e' : '#16a34a';
+  g.fillStyle = dark ? '#0a0a0a' : '#fafafa'; g.fillRect(0, 0, W, H);
+  const font = (w, s) => `${w} ${s}px -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif`;
+  const first = P[0], last = P.at(-1), d = conv(last.weight_kg) - conv(first.weight_kg);
+  const days = Math.max(1, Math.round((new Date(last.timestamp) - new Date(first.timestamp))/DAY));
+  g.fillStyle = mu; g.font = font(500, 40); g.fillText((me().name || 'My') + (me().name ? '’s progress' : ' progress'), 96, 150);
+  g.fillStyle = d <= 0 ? ok : fg; g.font = font(200, 220);
+  g.fillText(`${d > 0 ? '+' : d < 0 ? '−' : ''}${Math.abs(d).toFixed(1)}`, 84, 380);
+  const tw = g.measureText(`${d > 0 ? '+' : d < 0 ? '−' : ''}${Math.abs(d).toFixed(1)}`).width;
+  g.fillStyle = mu; g.font = font(400, 56); g.fillText(unit(), 84 + tw + 18, 380);
+  g.fillStyle = fg; g.font = font(400, 46);
+  g.fillText(`${conv(first.weight_kg).toFixed(1)} → ${conv(last.weight_kg).toFixed(1)} ${unit()}`, 96, 470);
+  g.fillStyle = mu; g.font = font(400, 38);
+  g.fillText(`${fmtDate(new Date(first.timestamp))} – ${fmtDate(new Date(last.timestamp))} · ${days} day${days>1?'s':''}`, 96, 530);
+  // chart: 7-day average
+  const xs = P.map(r => +new Date(r.timestamp)), ys = P.map((r, i) => { let s=0,n=0; for (let j=i; j>=0 && xs[i]-xs[j] < 7*DAY; j--){ s+=conv(P[j].weight_kg); n++; } return s/n; });
+  let lo = Math.min(...ys), hi = Math.max(...ys); if (hi - lo < 1){ const m=(hi+lo)/2; lo=m-.5; hi=m+.5; }
+  const cx0 = 96, cx1 = W - 96, cy0 = 640, cy1 = 1040;
+  const X = t => xs.at(-1) === xs[0] ? cx0 : cx0 + (t - xs[0])/(xs.at(-1) - xs[0])*(cx1 - cx0), Y = v => cy1 - (v - lo)/(hi - lo)*(cy1 - cy0);
+  g.strokeStyle = ln; g.lineWidth = 2; [cy0, cy1].forEach(y => { g.beginPath(); g.moveTo(cx0, y); g.lineTo(cx1, y); g.stroke(); });
+  g.strokeStyle = fg; g.lineWidth = 6; g.lineJoin = g.lineCap = 'round'; g.beginPath();
+  xs.forEach((x, i) => i ? g.lineTo(X(x), Y(ys[i])) : g.moveTo(X(x), Y(ys[i]))); g.stroke();
+  g.fillStyle = fg; g.beginPath(); g.arc(X(xs.at(-1)), Y(ys.at(-1)), 12, 0, 7); g.fill();
+  g.fillStyle = mu; g.font = font(400, 30); g.textAlign = 'right';
+  g.fillText(hi.toFixed(1), cx1, cy0 - 16); g.fillText(lo.toFixed(1), cx1, cy1 + 44); g.textAlign = 'left';
+  // body fat change
+  const fats = P.filter(r => r.body_fat_pct != null);
+  if (fats.length >= 2){ const fd = fats.at(-1).body_fat_pct - fats[0].body_fat_pct;
+    g.fillStyle = mu; g.font = font(400, 38); g.fillText('Body fat', 96, 1170);
+    g.fillStyle = fd <= 0 ? ok : fg; g.font = font(500, 56); g.fillText(`${fd > 0 ? '+' : fd < 0 ? '−' : ''}${Math.abs(fd).toFixed(1)}%`, 96, 1240); }
+  g.fillStyle = mu; g.font = font(600, 34); g.textAlign = 'right'; g.fillText('Scale', W - 96, 1240);
+  const blob = await new Promise(res => c.toBlob(res, 'image/png'));
+  const file = new File([blob], 'progress.png', {type:'image/png'});
+  try { if (navigator.canShare && navigator.canShare({files:[file]})) return await navigator.share({files:[file]}); } catch(e){ if (e.name === 'AbortError') return; }
+  const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = 'progress.png'; a.click();
+};
+
 // ---------- settings ----------
 function loadSettings(){
   const u = me();
   $('pname').value = u.name || ''; $('age').value = u.age; $('activity').value = u.activity; $('sex').value = u.sex;
   $('unit').value = prefs.unit; $('hunit').value = prefs.hunit;
   $('goalIn').value = u.goal != null ? conv(u.goal).toFixed(1) : ''; $('goalUnit').textContent = unit();
-  $('health').checked = prefs.health; $('clear').checked = prefs.clear; $('showall').checked = prefs.showall;
+  $('health').checked = !!u.health; $('healthWho').textContent = users.length > 1 ? (u.name ? u.name + '’s' : 'this person’s') : 'my'; $('clear').checked = prefs.clear; $('showall').checked = prefs.showall;
   $('removePerson').hidden = users.length < 2;
-  syncHeight(); document.querySelectorAll('.sheet .seg').forEach(s => s.sync());
+  syncHeight(); document.querySelectorAll('#settings .seg').forEach(s => s.sync());
 }
 function syncHeight(){
   const cm = +me().height, imp = prefs.hunit === 'ft';
@@ -547,7 +802,7 @@ $('goalIn').addEventListener('change', () => {
   if (!v) return updUser({goal:null, goalStart:null});
   updUser({goal:+unconv(+v).toFixed(2), goalStart: h[0] ? h[0].weight_kg : null});
 });
-document.querySelectorAll('.sheet .seg').forEach(seg => {
+document.querySelectorAll('#settings .seg').forEach(seg => {
   const key = seg.dataset.for, target = $(key);
   seg.sync = () => seg.querySelectorAll('button').forEach(b => b.classList.toggle('sel', b.dataset.v === target.value));
   seg.querySelectorAll('button').forEach(b => b.onclick = () => {
@@ -557,7 +812,8 @@ document.querySelectorAll('.sheet .seg').forEach(seg => {
       $('goalIn').value = me().goal != null ? conv(me().goal).toFixed(1) : ''; if (lastLive) showLive(lastLive.weight_kg, true); render(); }
   });
 });
-['health','clear','showall'].forEach(id => $(id).addEventListener('change', () => { prefs[id] = $(id).checked; savePrefs(); render(); }));
+$('health').addEventListener('change', () => updUser({health:$('health').checked}));
+['clear','showall'].forEach(id => $(id).addEventListener('change', () => { prefs[id] = $(id).checked; savePrefs(); render(); }));
 $('raw').onchange = e => $('log').hidden = !e.target.checked;
 twoTap($('removePerson'), 'Remove this person', () => {
   if (users.length < 2) return;
@@ -576,11 +832,13 @@ $('whoSel').onchange = () => {
     const u = {id:'u'+Date.now(), name:'', height:170, age:35, sex:'female', activity:0, goal:null, goalStart:null};
     users.push(u); prefs.active = u.id; saveUsers(); savePrefs(); lastLive = null; render();
     loadSettings(); $('settings').showModal(); setTimeout(() => $('pname').focus(), 300);
-  } else { prefs.active = v; savePrefs(); lastLive = null; render(); }
+  } else { prefs.active = v; savePrefs(); lastLive = null; $('suggest').hidden = true; render(); }
 };
 
 loadSettings();
 render();
+handleImport();
+window.addEventListener('hashchange', handleImport);
 if (firstRun) setTimeout(() => { loadSettings(); $('settings').showModal(); }, 300);
 
 // ---------- Bluetooth ----------
@@ -655,7 +913,8 @@ async function runClassic(svc){
     if (b.length===2 && b[0]===0xF1 && b[1]===0){ clearTimeout(ackTimer); inHist=true; await send([0xF2,0]); status('Syncing stored readings…'); return; }
     if (b.length===2 && b[0]===0xF2 && b[1]===0){ inHist=false;
       if (histCount && $('clear').checked) await send([0xF2,1]);
-      status(histCount ? `Synced ${histCount} stored reading${histCount>1?'s':''}. Step on the scale.` : 'Step on the scale barefoot.'); return; }
+      const who = Object.entries(syncedTo).map(([n,c]) => `${c} to ${n}`).join(', '); syncedTo = {};
+      status(histCount ? `Synced ${histCount} stored reading${histCount>1?'s':''}${users.length>1?' ('+who+')':''}. Step on the scale.` : 'Step on the scale barefoot.'); return; }
     if (b[0]!==0xCF || b.length<11) return;
     const f = parse(b);
     if (inHist){
